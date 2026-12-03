@@ -11,7 +11,7 @@ Existing story rules in `design-guide.md` still apply: pyramid structure, full-s
 | Kind | Where | What it is | What it is not |
 |---|---|---|---|
 | Research notes | `research/notes.md` | The source log: ids, titles, publishers, dates, URLs, verbatim figures and quotes, access dates, and file:line pins for a real repo | Not spoken. Do not paste this file onto a slide or into speaker notes wholesale |
-| Deck-level working notes | Root `notes` in `content/deck.spec.yaml` | Planning for the agent and the user: intent, constraints, open questions | Not presenter prompts. Not shown when the speaker presses **N** |
+| Deck-level working notes | Root `notes` in `content/deck.spec.yaml` | Planning for the agent and the user: intent, constraints, open questions | Not presenter prompts. Not shown currently when the speaker presses **N** |
 | Per-slide speaker notes | `notes` on each slide in the YAML, and `notes` on `defineSlide` | What the presenter says: explanation, examples, transitions, timing, exact wording, likely questions | Not a second copy of the title. Not the research log |
 
 When this guide says "notes" after this table, it means **per-slide speaker notes**.
