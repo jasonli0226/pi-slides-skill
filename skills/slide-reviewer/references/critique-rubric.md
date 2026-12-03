@@ -22,7 +22,7 @@ Use with `review/contact-sheet.png` and each `review/slide-NN.png` open. For spe
 
 ## Delivery / speaker notes (non-blocker)
 
-Check the spec or `defineSlide` `notes`, not the PNGs. See `skills/web-slides/references/content-and-notes.md`. Title and section slides may be light or empty.
+Check the spec or `defineSlide` `notes`, not the PNGs. See `content-and-notes.md` in the web-slides skill (`skills/web-slides/references/`, in this repo). Title and section slides may be light or empty.
 
 - Body slides missing speaker notes
 - Notes that only repeat the title
