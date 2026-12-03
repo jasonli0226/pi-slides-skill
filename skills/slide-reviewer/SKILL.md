@@ -56,6 +56,7 @@ node skills/slide-reviewer/scripts/critique.mjs --deck <deck-dir>
 | Hierarchy | Competing focals; accent used everywhere; more than one hero effect per slide |
 | Default look | Untouched template theme and tokens the user never chose |
 | Spec drift | Approved `deck.spec.yaml` types/order vs what screenshots show |
+| Speaker notes | Body slides missing notes; notes that only repeat the title; a full script unless requested; illustrative figures unexplained (read the YAML / `defineSlide` notes, not the PNGs) |
 
 Automated lint already covers many of these as errors/warnings in `report.md` — the critique **aggregates** them and adds judgment the lint cannot make.
 

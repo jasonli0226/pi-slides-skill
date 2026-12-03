@@ -60,6 +60,16 @@ Run `npm run review`, then `npm run critique` (writes `review/critique.md`). Go 
 - [ ] Nothing is `illustrative` unless the user agreed, and the notes say why.
 - [ ] Example slides and example sources from the template are deleted.
 
+## Delivery (speaker notes)
+
+Check `content/deck.spec.yaml` and each slide's `notes` (they are not in the PNGs). See `content-and-notes.md`. Title and section slides may be light or empty.
+
+- [ ] Every body slide has speaker notes.
+- [ ] Notes add what the slide does not show (not a restatement of the title).
+- [ ] Notes are scannable prompts, not a word-for-word script, unless the user asked for a script or a notes-page handout.
+- [ ] Notes include a transition or timing cue where useful.
+- [ ] Illustrative figures are explained in the notes.
+
 ## Motion (run `npm run dev` or `review -- --steps`)
 
 - [ ] Click steps reveal in a logical order, and the step count matches `steps`.
