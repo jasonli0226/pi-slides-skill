@@ -1,6 +1,6 @@
 {
   "name": "pi-slides-skill",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "pi coding-agent skill: a PowerPoint alternative for research-backed, animated React web slide decks with automated review and PDF export.",
   "keywords": [
     "pi-package",
