@@ -91,6 +91,7 @@ skills/web-slides/               deck builder skill
   SKILL.md                       entry point pi loads (frontmatter + workflow + standard)
   references/
     design-guide.md              story, layout, type scale, color, icons, motion, data
+    content-and-notes.md         slide content vs speaker notes; draft both in the spec
     layout-guide.md              Flexbox + Grid recipes for the 1920×1080 stage
     deck-spec.md                 editable YAML design spec + approval / promote rules
     diagram-guide.md             scenario → diagram type, beauty rules, anti-patterns

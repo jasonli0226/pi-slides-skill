@@ -17,7 +17,9 @@
 
 ## 3. Design spec and approval gate
 
-From the user's raw notes (no layout required), write **`content/deck.spec.yaml`**. Schema and promote/merge rules: `deck-spec.md`. Example: `template/content/deck.spec.yaml`.
+From the user's raw notes (no layout required), write **`content/deck.spec.yaml`**. Schema and promote/merge rules: `deck-spec.md`. Example: `template/content/deck.spec.yaml`. Read **`content-and-notes.md`** when writing titles, on-stage evidence, and speaker notes.
+
+Draft each slide's takeaway title, on-stage evidence, and speaker notes together, then pick the layout. Body slides should have speaker notes; title and section slides can stay light. The YAML `notes` field stays optional in the schema, but missing notes on a body slide is a review miss.
 
 Minimum per slide: `n`, `id`, `type`, `title` (full-sentence takeaway), `layout`, `status` (`stub` until polished), plus components / body / media / chart data / sources / notes as needed.
 
@@ -35,7 +37,7 @@ slides:
     background: aurora
 ```
 
-Send the YAML (or a clear summary) to the user: approve, or what to change. They may edit the file directly. **Do not set `approved: true` or build production slides until they approve.** Optional: a one-line `outline.md` brainstorm first; optional light `content/deck.outline.md` for `npm run live` (`npm run spec -- --sync-outline`).
+Send the YAML (or a clear summary) to the user: approve, or what to change. Include a **short notes summary** in that ask: which body slides have speaker notes, any still empty, whether the notes are prompts or a requested script, and any illustrative caveats. They may edit the file directly. **Do not set `approved: true` or build production slides until they approve.** Optional: a one-line `outline.md` brainstorm first; optional light `content/deck.outline.md` for `npm run live` (`npm run spec -- --sync-outline`).
 
 ## 4. Scaffold
 

@@ -83,7 +83,7 @@ import { S } from "./sources";
 export default defineSlide({
   id: "pilot-results",          // stable, kebab-case
   steps: 0,                     // number of click steps
-  notes: "What to say. Detail lives here, not on the slide.",
+  notes: "What to say. Detail lives here, not on the slide. See content-and-notes.md.",
   transition: "fade",           // optional per-slide override
   Component: () => (
     <SlideFrame kind="results" kicker="Results" sources={[S.pilotReport]}

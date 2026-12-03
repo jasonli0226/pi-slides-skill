@@ -7,7 +7,7 @@ The goal is a deck that looks designed rather than generated: one clear idea per
 - Use a pyramid structure: the title slide states the answer, the agenda gives 3 to 5 parts, each part proves one claim, and the closing slide makes the ask.
 - **Titles are the story.** Read only the titles in order and they should form a coherent argument. Each one is a full sentence (5 or more words, ending with a period) that states the takeaway, ideally with the number in it.
 - One idea per slide. If a slide needs two takeaways, make it two slides.
-- Put the detail in `notes`; the slide carries the evidence.
+- Put the detail in `notes`; the slide carries the evidence. How to write both, and how to keep research notes, deck-level working notes, and speaker notes distinct: **`references/content-and-notes.md`**.
 - Rough length: 1 to 2 minutes per slide, so a 20-minute talk is about 12 to 16 slides.
 
 ## Layout (1920×1080 stage)

@@ -4,12 +4,12 @@ The design spec is the **approval artifact** between raw content and React slide
 
 Canonical file in a deck project: **`content/deck.spec.yaml`** (YAML). Schema below. Optional light companion: `content/deck.outline.md` (titles/bullets only) for `npm run live` — keep or sync from the spec with `npm run spec -- --sync-outline`.
 
-Full details for layout recipes: `layout-guide.md`. Slide types and component props: `slide-catalog.md`. Diagrams: `diagram-guide.md`. Charts: `chart-guide.md`. Media: `media-guide.md`.
+Full details for layout recipes: `layout-guide.md`. Slide types and component props: `slide-catalog.md`. Diagrams: `diagram-guide.md`. Charts: `chart-guide.md`. Media: `media-guide.md`. Slide content and speaker notes: `content-and-notes.md`.
 
 ## Flow the agent must follow
 
 1. User provides raw content (markdown, notes, docs, images) **without** layout info.
-2. Agent writes a rich **`content/deck.spec.yaml`** the user can edit: slide order/number, takeaway title, slide type, layout recipe, components, text blocks, media paths, chart data, sources, speaker notes.
+2. Agent writes a rich **`content/deck.spec.yaml`** the user can edit: slide order/number, takeaway title, slide type, layout recipe, components, text blocks, media paths, chart data, sources, speaker notes. Draft titles, on-stage evidence, and speaker notes together before choosing a layout (`content-and-notes.md`).
 3. User edits the file to change design or add content.
 4. **Approval gate:** set `approved: true` (and optionally `approved_at`) **only after the user explicitly approves** that file. Do not generate production slides until then (stubs for preview are OK if the user asked for a live preview).
 5. If a **style-library** pack was applied, keep `content/style-pack.json` (written by `style-lib apply`). Running `npm run spec` overlays pack theme + pattern defaults onto matching slides (title-hero → left scrim + backdrop stubs; KPI / timeline layouts). The overlay only fills fields the YAML leaves blank: an explicit `theme` or per-slide `layout` in `deck.spec.yaml` always wins. Prefer those pack layouts over inventing new ones.
@@ -30,7 +30,7 @@ Full details for layout recipes: `layout-guide.md`. Slide types and component pr
 | `approved` | boolean | yes | **Approval gate.** Default `false`. User must approve before building for ship. |
 | `approved_at` | string | optional | ISO date when approved (Asia/Hong_Kong local date is fine) |
 | `version` | number | optional | Bump when structure changes after approval |
-| `notes` | string | optional | Deck-level working notes |
+| `notes` | string | optional | Deck-level working notes (planning; not speaker prompts). See `content-and-notes.md`. |
 | `slides` | array | yes | Ordered list of slide objects |
 
 ### Slide object
@@ -53,7 +53,7 @@ Full details for layout recipes: `layout-guide.md`. Slide types and component pr
 | `background` | `grid` \| `aurora` \| `spotlight` \| `plain` | optional | SlideFrame background |
 | `steps` | number | optional | Click-step count |
 | `sources` | string[] | optional | Bibliography ids from `sources.ts` (empty / omit on title if none) |
-| `notes` | string | optional | Speaker notes |
+| `notes` | string | optional | Speaker notes. Optional in the schema; body slides should still have them (`content-and-notes.md`). |
 | `body` | string[] | optional | Short text blocks / bullets (≤5; ≤~40 words total on stage) |
 | `media` | array | optional | `{ path, alt, cite?, illustrative?, decorative?, maxHeight? }` — paths under `public/` as URL paths e.g. `/media/logo.png` |
 | `components` | array | optional | Declared visuals (see below) |

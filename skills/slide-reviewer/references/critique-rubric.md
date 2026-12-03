@@ -1,6 +1,6 @@
 # Critique rubric
 
-Use with `review/contact-sheet.png` and each `review/slide-NN.png` open.
+Use with `review/contact-sheet.png` and each `review/slide-NN.png` open. For speaker notes, also read `content/deck.spec.yaml` or each slide's `notes` (they are not in the PNGs).
 
 ## Blockers (must fix before export)
 
@@ -19,6 +19,16 @@ Use with `review/contact-sheet.png` and each `review/slide-NN.png` open.
 - More than one hero effect on a slide (lint `hero-effects`: count-up `Stat` group, `aurora`/`spotlight` background, gradient text outside a `Stat`)
 - Chart off `chart-guide.md` (lint `chart-type`, `chart-legibility`, `chart-baseline`, `chart-dual-axis`): pie/3D, too many series, no highlighted series, truncated bar axis, dual axes
 - Spec type/kind mismatch vs approved YAML
+
+## Delivery / speaker notes (non-blocker)
+
+Check the spec or `defineSlide` `notes`, not the PNGs. See `skills/web-slides/references/content-and-notes.md`. Title and section slides may be light or empty.
+
+- Body slides missing speaker notes
+- Notes that only repeat the title
+- Notes that are a word-for-word script, unless the user asked for a script or a notes-page handout
+- Missing transition or timing cue where it would help
+- Illustrative figures not explained in the notes
 
 ## Notes
 
