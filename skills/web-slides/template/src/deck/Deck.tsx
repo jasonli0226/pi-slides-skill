@@ -260,7 +260,7 @@ function Preview({ config, index, step }: { config: DeckConfig; index: number; s
   const [scale, setScale] = useState(0.3);
   useLayoutEffect(() => {
     const el = box.current!;
-    const fit = () => setScale(el.clientWidth / STAGE_W);
+    const fit = () => setScale(Math.min(el.clientWidth / STAGE_W, el.clientHeight / STAGE_H) || 0);
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -268,13 +268,15 @@ function Preview({ config, index, step }: { config: DeckConfig; index: number; s
   }, []);
   return (
     <div className="pv-frame" ref={box}>
-      <MotionConfig transition={{ duration: 0 }} reducedMotion="always">
-        <SlideContext.Provider value={{ step, mode: "static", index, total: config.slides.length }}>
-          <div className="stage" data-slide-id={s.id} style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}>
-            <s.Component />
-          </div>
-        </SlideContext.Provider>
-      </MotionConfig>
+      <div className="pv-scaler" style={{ width: STAGE_W * scale, height: STAGE_H * scale }}>
+        <MotionConfig transition={{ duration: 0 }} reducedMotion="always">
+          <SlideContext.Provider value={{ step, mode: "static", index, total: config.slides.length }}>
+            <div className="stage" data-slide-id={s.id} style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}>
+              <s.Component />
+            </div>
+          </SlideContext.Provider>
+        </MotionConfig>
+      </div>
     </div>
   );
 }
@@ -289,18 +291,22 @@ const fmt = (ms: number) => {
 function PresenterTimer() {
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(true);
+  const t0 = useRef(Date.now());
+  const elapsedRef = useRef(0);
+  elapsedRef.current = elapsed;
   useEffect(() => {
     if (!running) return;
-    const t0 = Date.now() - elapsed;
-    const id = setInterval(() => setElapsed(Date.now() - t0), 250);
+    const id = setInterval(() => setElapsed(Date.now() - t0.current), 250);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
   return (
     <div className="pv-timer" aria-label="Elapsed time">
       <span className="pv-time" data-running={running}>{fmt(elapsed)}</span>
-      <button onClick={() => setRunning((r) => !r)}>{running ? "Pause" : "Resume"}</button>
-      <button onClick={() => { setElapsed(0); }}>Reset</button>
+      <button onClick={() => setRunning((r) => {
+        if (!r) t0.current = Date.now() - elapsedRef.current; // resume from the displayed elapsed
+        return !r;
+      })}>{running ? "Pause" : "Resume"}</button>
+      <button onClick={() => { t0.current = Date.now(); setElapsed(0); }}>Reset</button>
     </div>
   );
 }
@@ -347,10 +353,10 @@ function PresenterDeck({ config }: { config: DeckConfig }) {
           {upcoming ? <Preview config={config} index={upcoming.index} step={upcoming.step} />
             : <div className="pv-frame pv-end"><span>End of deck</span></div>}
         </div>
-        <div className="pv-notes">
-          <header className="pv-head"><strong>Notes</strong></header>
-          <p className="notes-text">{slide.notes || "No notes."}</p>
-        </div>
+      </section>
+      <section className="pv-notes">
+        <header className="pv-head"><strong>Notes</strong></header>
+        <p className="notes-text">{slide.notes || "No notes."}</p>
         <small className="pv-hint">←/→ navigate · Home/End · moves the audience window too</small>
       </section>
     </div>

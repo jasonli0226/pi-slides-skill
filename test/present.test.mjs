@@ -301,3 +301,29 @@ test("P opens the named presenter window; N still toggles the in-page notes", as
     await ctx.close();
   }
 });
+
+test("presenter timer Reset restarts from 0 while running or paused", async () => {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+  const sec = (t) => { const p = t.split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
+  try {
+    await page.goto(`${url}?presenter#/2`);
+    await page.waitForSelector(".pv-time");
+    await page.waitForFunction(() => {
+      const t = document.querySelector(".pv-time")?.textContent ?? "00:00";
+      const p = t.split(":").map(Number);
+      return (p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]) >= 2;
+    }, undefined, { timeout: 8_000 });
+    const before = await page.locator(".pv-time").innerText();
+    await page.getByRole("button", { name: "Reset" }).click();
+    await page.waitForTimeout(500); // at least one 250ms tick; the old bug restored the previous elapsed here
+    const afterRun = await page.locator(".pv-time").innerText();
+    assert.ok(sec(afterRun) <= 1, `running reset should restart from 0, got ${afterRun} (was ${before})`);
+    await page.getByRole("button", { name: "Pause" }).click();
+    await page.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await page.locator(".pv-time").innerText(), "00:00");
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(".pv-time").innerText(), "00:00", "paused reset should stay at 0");
+  } finally {
+    await page.close();
+  }
+}, { timeout: 15_000 });
