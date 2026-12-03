@@ -51,7 +51,7 @@ Follow these steps in order, and stop at the approval gate. The full details are
 
 ## Engine at a glance
 
-- The stage is 1920×1080 and scaled to fit. Body layouts: `.layout-stack`, `.layout-kpi`, `.layout-compare`, `.layout-media`, `.layout-hero`, `.layout-bento`, `.layout-section`, `.layout-timeline-strip` (+ `.grid-2/3/4`, `.row`) — see `references/layout-guide.md`. First-round builds must use those named layouts, hang content from the title, and stretch charts to the remaining body (no vertical centering of everyday content, no absolute positioning for layout). Present mode keys: ←/→, Space, PgUp/PgDn, Home/End, **N** notes, **O** overview, **F** fullscreen (keys with Ctrl/Cmd/Alt are left to the browser). URLs look like `#/slide/step`; editing the hash jumps there, and a step past the slide's last is clamped.
+- The stage is 1920×1080 and scaled to fit. Body layouts: `.layout-stack`, `.layout-kpi`, `.layout-compare`, `.layout-media`, `.layout-hero`, `.layout-bento`, `.layout-section`, `.layout-timeline-strip` (+ `.grid-2/3/4`, `.row`) — see `references/layout-guide.md`. First-round builds must use those named layouts, hang content from the title, and stretch charts to the remaining body (no vertical centering of everyday content, no absolute positioning for layout). Present mode keys: ←/→, Space, PgUp/PgDn, Home/End, **N** notes overlay, **P** presenter window (`?presenter`: current slide, next step/slide, notes, timer; synced with the audience window), **O** overview, **F** fullscreen (keys with Ctrl/Cmd/Alt are left to the browser). URLs look like `#/slide/step`; editing the hash jumps there, and a step past the slide's last is clamped.
 - `?static&slide=N&step=final` renders one slide for screenshots, and `?print` renders all slides for PDF. In both, motion is off and every step is shown.
 - Click steps: set `steps: n` on the slide, then use `<Appear at={k}>`, `<Stagger stepwise>`, `<IconList stepwise>`, `<Timeline>`, `<Code focus={[...]}>`, or a diagram with `stepwise: path` / `reveal`.
 - Components (`src/deck/components.tsx`): `SlideFrame`, `Appear`, `Stagger`, `Card`, `Icon`, `Pill`, `Stat`, `BarChart`, `EChart`, `Figure`, `Mermaid`, `Code`, `Timeline`, `Quote`, `IconList`, `Gradient`, `Cite`.
@@ -84,7 +84,7 @@ Then run `npm run review`, look at the contact sheet, and report the palette, th
 ## Design spec + live mode
 
 1. **`content/deck.spec.yaml`** — editable middle layer and **approval gate** (`references/deck-spec.md`). User edits design; agent sets `approved: true` only after explicit approval, then `npm run spec` (validate + stub generate). `status: locked` slides are never overwritten.
-2. **`npm run dev`** — Vite present mode at http://127.0.0.1:5173 with HMR. Edit any `src/slides/*.tsx`, `sources.ts`, theme CSS, or diagram component; the browser updates immediately. Keys: ←/→, Space, **N** notes, **O** overview, **F** fullscreen.
+2. **`npm run dev`** — Vite present mode at http://127.0.0.1:5173 with HMR. Edit any `src/slides/*.tsx`, `sources.ts`, theme CSS, or diagram component; the browser updates immediately. Keys: ←/→, Space, **N** notes, **P** presenter window, **O** overview, **F** fullscreen.
 3. **`npm run live`** — same as dev, plus watches the optional light `content/deck.outline.md` → `from-outline.tsx`. Prefer the YAML spec; sync a light outline with `npm run spec -- --sync-outline`. Uncomment `specSlides` / `outlineSlides` in `index.ts` only while iterating.
 
 Do not treat stubs as final deck quality. Diagrams, motion and tight layout stay in hand-written (locked) React.

@@ -234,3 +234,70 @@ test("BarChart fills the remaining body with a capped bar thickness", async () =
     await page.close();
   }
 });
+
+test("?presenter shows the speaker layout and stays in step with the audience window", async () => {
+  // BroadcastChannel only spans one browser context, so both pages share a context
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    const aud = await ctx.newPage();
+    await aud.goto(`${url}#/1`);
+    await aud.waitForSelector(".viewport .stage[data-slide-id]");
+    const { slides } = await deckInfo(aud);
+    const i = slides.findIndex((s) => s.steps > 1);
+    assert.ok(i >= 0 && i < slides.length - 1, "example deck needs a slide with 2+ steps that is not last");
+
+    // audience is already at slide i+1 when the presenter opens: it must learn that, not start at 1
+    await aud.evaluate((h) => { location.hash = h; }, `#/${i + 1}`);
+    await aud.waitForFunction((id) => document.querySelector(".viewport .stage")?.getAttribute("data-slide-id") === id, slides[i].id);
+    const pres = await ctx.newPage();
+    await pres.goto(`${url}?presenter`);
+    await pres.waitForSelector(".presenter .pv-frame .stage[data-slide-id]");
+    await pres.waitForFunction((id) => document.querySelector(".pv-current .stage")?.getAttribute("data-slide-id") === id, slides[i].id);
+
+    // speaker layout present; audience clean
+    for (const sel of [".pv-current", ".pv-next", ".pv-notes", ".pv-time"]) assert.equal(await pres.locator(sel).count(), 1, sel);
+    for (const sel of [".presenter", ".pv-next", ".pv-time", ".notes"]) assert.equal(await aud.locator(sel).count(), 0, `audience shows ${sel}`);
+    assert.match(await pres.locator(".pv-next").innerText(), /Next step/);
+
+    // stepwise forward in the audience window -> presenter follows
+    await aud.keyboard.press("ArrowRight");
+    await pres.waitForFunction((h) => location.hash === h, `#/${i + 1}/1`);
+    // forward in the presenter window -> audience follows (intermediate step)
+    await pres.keyboard.press("ArrowRight");
+    await aud.waitForFunction((h) => location.hash === h, `#/${i + 1}/2`);
+    // back in the presenter -> audience follows
+    await pres.keyboard.press("ArrowLeft");
+    await aud.waitForFunction((h) => location.hash === h, `#/${i + 1}/1`);
+    // past the last step the next preview becomes the next slide
+    await pres.keyboard.press("End");
+    await aud.waitForFunction((n) => location.hash === `#/${n}`, slides.length);
+    assert.match(await pres.locator(".pv-next").innerText(), /End of deck/);
+    await aud.keyboard.press("ArrowLeft");
+    await pres.waitForFunction((h) => location.hash !== h, `#/${slides.length}`);
+    assert.equal(await aud.locator(".notes").count(), 0, "audience notes opened without N");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("P opens the named presenter window; N still toggles the in-page notes", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    const aud = await ctx.newPage();
+    await aud.goto(`${url}#/2`);
+    await aud.waitForSelector(".viewport .stage[data-slide-id]");
+    const popup = ctx.waitForEvent("page");
+    await aud.keyboard.press("p");
+    const pres = await popup;
+    await pres.waitForSelector(".presenter");
+    assert.match(pres.url(), /\?presenter#\/2/);
+    await aud.keyboard.press("Control+p");
+    await aud.keyboard.press("n");
+    assert.equal(await aud.locator(".notes").count(), 1);
+    assert.equal(await ctx.pages().length, 2, "Ctrl+P must not open another window");
+    await aud.keyboard.press("n");
+    assert.equal(await aud.locator(".notes").count(), 0);
+  } finally {
+    await ctx.close();
+  }
+});

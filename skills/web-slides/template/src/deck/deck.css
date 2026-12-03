@@ -16,6 +16,24 @@ html[data-mode="print"] body, html[data-mode="print"] #root { overflow: visible;
   padding: 20px 24px; font-size: 16px; line-height: 1.5; box-shadow: 0 20px 60px rgba(0,0,0,.45);
 }
 .notes small { color: var(--text-muted); }
+.notes-text { white-space: pre-line; margin: 8px 0; }
+
+/* presenter window (?presenter): speaker tool, packed from the top */
+html[data-mode="presenter"] body { overflow: auto; }
+.presenter { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px; padding: 14px;
+  height: 100%; align-items: start; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+.pv-current, .pv-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.pv-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-muted); margin-bottom: 4px; }
+.pv-head strong { color: var(--text); font-weight: 600; }
+.pv-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+.pv-end { display: grid; place-items: center; color: var(--text-muted); font-size: 18px; border-style: dashed; }
+.pv-timer { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 14px; }
+.pv-time { font: 600 40px/1 var(--font-body); font-variant-numeric: tabular-nums; margin-right: auto; }
+.pv-time[data-running="false"] { color: var(--text-muted); }
+.pv-timer button { font: 14px var(--font-body); color: var(--text); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.pv-notes { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 20px; line-height: 1.45; max-height: 52vh; overflow: auto; }
+.pv-notes .notes-text { margin: 0; }
+.pv-hint { color: var(--text-muted); font-size: 12px; }
 
 /* overview grid */
 .overview { position: fixed; inset: 0; overflow: auto; padding: 32px; display: grid; gap: 24px;

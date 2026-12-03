@@ -33,7 +33,7 @@ The same official example in the paper (light) theme:
 - **Style import:** `npm run style:url -- <url>`, `style:images -- <dir>` and `style:svg -- <dir>` turn a website, a mood board or SVG artwork into `style-spec.json` plus a WCAG-checked `[data-theme="brand"]`. The importer extracts colors, swaps proprietary fonts for free ones, maps layout feel to tokens and normalizes SVGs. It borrows style, never assets.
 - **Style library** (`skills/style-library/`): save / list / apply / update **named packs** (theme tokens + React/CSS patterns such as title-hero, KPI, timeline). Apply wires packs into the deck build (`brand.css`, `deck.spec.yaml`, slide TSX), not only `style-import/`. `npm run style-lib -- list`.
 - **Slide reviewer** (`skills/slide-reviewer/`): after `npm run review`, run `npm run critique` to write `review/critique.md` (overlap, density, weak titles, safe margins). Critique only — no auto-rewrite unless asked.
-- **Presenting:** arrow keys or clicks with click-steps, **N** notes, **O** overview, **F** fullscreen, and `prefers-reduced-motion` respected.
+- **Presenting:** arrow keys or clicks with click-steps, **N** notes overlay, **P** a separate presenter window (`?presenter`: current slide, next step or slide, notes, timer; synced with the audience window over BroadcastChannel), **O** overview, **F** fullscreen, and `prefers-reduced-motion` respected.
 
 ## Install into pi
 
@@ -158,7 +158,7 @@ We compared Slidev, reveal.js, Spectacle and a custom React + Motion scaffold (d
 
 ## Known limits
 
-- The presenter view is an in-page notes overlay, not a separate presenter window.
+- The presenter window syncs with the audience window through BroadcastChannel, so both must be in the same browser profile and origin (no cross-device or remote sync). Its timer is elapsed time since it opened; there is no clock-of-day.
 - Chart text inside `EChart` is SVG, so the contrast lint skips it like other diagram text; the colors come from theme tokens that `check:tokens` covers.
 - Automatic contrast checking covers text on solid or semi-transparent backgrounds. Gradient text and text over glows or images must be checked by eye (it's on the checklist).
 - There is no editable PPTX output; hand-off is PDF and PNG.
