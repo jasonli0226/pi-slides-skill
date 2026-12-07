@@ -12,7 +12,7 @@ Run `npm run review`, then `npm run critique` (writes `review/critique.md`). Go 
 - [ ] `leftover`: no lorem, TODO, TBD, FIXME, placeholder, `{{ }}`, undefined or NaN.
 - [ ] `emoji-icon`: no emoji.
 - [ ] `off-stage`, `footer-overlap`, `clipped`, `box-overlap`, `safe-margin`: nothing spills off the stage, into the footer, out of a container, on top of peer content, or outside the padding band.
-- [ ] `uneven-gaps` (warn) / `sparse-layout` (warn) / `absolute-spam` (warn >2, error >5): sibling gutters and peer card heights stay even; content slides fill at least about 55% of `.frame-body` (title, closing, section, quote, and centered/hero frames are exempt); body content is Grid/Flex, not a pile of absolutes (see `layout-guide.md`).
+- [ ] `uneven-gaps` (warn) / `sparse-layout` (hollow cards = **error**; floating/nearly-empty body = warn) / `absolute-spam` (warn >2, error >5): sibling gutters and peer card heights stay even; tall cards must not be empty towers (ink only in the top portion); content hangs from the title (title, closing, section, quote, and centered/hero frames are exempt from body sparse); body content is Grid/Flex, not a pile of absolutes (see `layout-guide.md`).
 - [ ] Title openers use the left hero + scrim recipe (full-bleed `backdrop` when an image is available); avoid centered headlines over busy plates.
 - [ ] `tiny-text`: nothing under 18px, including chart and diagram text.
 - [ ] `chart-type` / `chart-legibility` / `chart-baseline` / `chart-dual-axis` (warn): EChart follows `chart-guide.md`: no pie or 3D, ≤5 series with the title's series named in `highlight`, ≤12 bars per series, bar axes from zero, one value axis unless the notes justify two.
@@ -34,14 +34,14 @@ Run `npm run review`, then `npm run critique` (writes `review/critique.md`). Go 
 - [ ] Each slide has one focal point, and the accent color is used on that point only.
 - [ ] The theme was chosen on purpose. The deck isn't still on the template default (`midnight`, stock tokens, empty `brand.css`) unless the user asked for that.
 - [ ] Alignment: left edges line up across slides; cards in a row have equal heights; gutters match; nothing looks accidentally off-center. Prefer `.layout-*` recipes from `layout-guide.md`.
-- [ ] There's enough whitespace: no slide feels crammed (over 40 words is a smell). Content slides also must not look sparse: no large empty band under the title or a short chart floating in the body.
+- [ ] There's enough whitespace: no slide feels crammed (over 40 words is a smell). Content slides also must not look sparse: no large empty band under the title, no short chart floating in the body, and no tall hollow cards with content only at the top.
 - [ ] Gradient text and text over glows are clearly readable, since the lint can't measure these.
 - [ ] Icons are all lucide with the same stroke, and the same concept uses the same icon everywhere.
 - [ ] User-provided media sits under `public/media/`, uses `<Figure>`, and is cited or marked illustrative (see `media-guide.md`). No invented logos.
 - [ ] Charts are labelled with units and timeframes, start at zero, and highlight the bar or series the title mentions. The chart type fits the story (`chart-guide.md`).
 - [ ] Diagram type matches the scenario (see `diagram-guide.md`): Mermaid only if ≤8 nodes; swimlanes / C4 / sequence use the React components.
 - [ ] Layered maps: ≤6 layers, ≤5 cells per layer; C4: one zoom level, ≤8 boxes; Sequence: ≤6 actors, ≤8 messages.
-- [ ] Diagram labels aren't cut off; arrows are unidirectional and specifically labelled; no emoji; text ≥18px. Path-walk mid-steps may dim unused hops; the **final** (static/print) frame still shows every label, with the primary path softly accented.
+- [ ] Diagram labels aren't cut off (lint `clipped` catches overflow in lane/rail labels too); arrows are unidirectional and specifically labelled; no emoji; text ≥18px. Path-walk mid-steps may dim unused hops; the **final** (static/print) frame still shows every label, with the primary path softly accented.
 - [ ] Architecture figures are `cite`d or `illustrative`. When the brief is a real repo, evidence paths and line ranges were opened in this session, not guessed, and tiny `file:line` labels were not added to the stage.
 - [ ] Illustrative / generic rebuilds of vendor architectures are marked as such (Pill or caption), never copied proprietary.
 - [ ] The technical deck includes architecture, results, governance and lessons slides.

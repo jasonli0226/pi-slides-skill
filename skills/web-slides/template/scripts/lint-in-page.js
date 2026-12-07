@@ -67,9 +67,21 @@
     if (fr && body?.contains(el) && el.children.length === 0 && r.bottom > fr.top - 4 && (el.textContent || "").trim())
       add("error", "footer-overlap", "Content runs into the sources/footer band.", el);
     const cs = getComputedStyle(el);
-    if (["hidden", "clip"].includes(cs.overflow) && el.scrollHeight > el.clientHeight + 2 && (el.textContent || "").trim() && !el.closest(".overview"))
-      if (!el.classList.contains("stage") && !el.classList.contains("frame") && !el.classList.contains("print-page"))
-        add("error", "clipped", "Text is clipped by an overflow:hidden container.", el);
+    const hasText = !!(el.textContent || "").trim() && !el.closest(".overview");
+    if (!hasText) continue;
+    if (el.classList.contains("stage") || el.classList.contains("frame") || el.classList.contains("print-page")) continue;
+    const clips = (v) => ["hidden", "clip"].includes(v);
+    const ox = cs.overflowX || cs.overflow;
+    const oy = cs.overflowY || cs.overflow;
+    // Vertical or horizontal clip inside overflow:hidden/clip boxes (incl. narrow lane labels).
+    if (clips(oy) && el.scrollHeight > el.clientHeight + 2)
+      add("error", "clipped", "Text is clipped by an overflow:hidden container.", el);
+    else if (clips(ox) && el.scrollWidth > el.clientWidth + 2)
+      add("error", "clipped", "Text is clipped horizontally by an overflow:hidden container.", el);
+    // Lane / rail labels that do not fit their column (clip or spill).
+    else if (el.matches?.(".dg-layer-label, .dg-rail-label, .dg-rail li, .dg-cell-label")
+        && el.scrollWidth > el.clientWidth + 2)
+      add("error", "clipped", "Label text overflows its lane/rail. Shorten the label or widen the column.", el);
   }
 
   /* ---- layout feel: uneven gutters + absolute spam in the body ---- */
@@ -203,11 +215,12 @@
   }
 
 
-  /* ---- sparse / underfilled body (content slides only) ---- */
+  /* ---- sparse / underfilled body + hollow stretched cards (content slides only) ---- */
   const sparseExempt = new Set(["title", "closing", "section", "quote"]);
-  if (frame && body && !sparseExempt.has(kind)
+  const sparseSlide = frame && body && !sparseExempt.has(kind)
       && !frame.classList.contains("frame-center")
-      && !frame.classList.contains("frame-title-hero")) {
+      && !frame.classList.contains("frame-title-hero");
+  if (sparseSlide) {
     const br = body.getBoundingClientRect();
     const bodyArea = Math.max(1, br.width * br.height);
     const boxes = [];
@@ -253,13 +266,61 @@
     const topBand = contentTop - br.top;
     const botBand = br.bottom - contentBottom;
     const bandLimit = br.height * 0.22;
-    if (fill < 0.55 || topBand > bandLimit || botBand > bandLimit) {
-      const why = fill < 0.55
-        ? `fills only ${Math.round(fill * 100)}% of .frame-body (need about 55%)`
-        : `leaves a ${Math.round(Math.max(topBand, botBand))}px empty band in .frame-body`;
+    // Body-level: catch floating / nearly-empty bodies. A snug short-copy row that hangs
+    // from the title may leave room below — that is OK. Stretching short copy into tall
+    // empty card chrome is handled by the hollow-card check below (error).
+    const floating = topBand > bandLimit && botBand > bandLimit;
+    const gapFromTitle = topBand > bandLimit;
+    const nearlyEmpty = fill < 0.22 || boxes.length === 0;
+    if (nearlyEmpty || floating || gapFromTitle) {
+      const why = gapFromTitle && !nearlyEmpty
+        ? `leaves a ${Math.round(topBand)}px empty band under the title`
+        : floating
+          ? `is vertically centered with empty bands (${Math.round(topBand)}px / ${Math.round(botBand)}px)`
+          : `fills only ${Math.round(fill * 100)}% of .frame-body`;
       add("warn", "sparse-layout",
-        `Body content ${why}. Hang content from the title and stretch charts or cards to the remaining height (see layout-guide.md).`,
+        `Body content ${why}. Hang content from the title; stretch charts and dense cards, or use a compact row for short copy (see layout-guide.md).`,
         body);
+    }
+
+    // Hollow stretched cards/columns: outer box fills the body, ink only in the top portion.
+    const hollowSkip = ".chart, [data-figure], .echart, .code-window, .mermaid-box, .timeline, .dg-seq, .dg-c4";
+    for (const el of body.querySelectorAll(".card, .dg-flow-card, .dg-cell")) {
+      if (isBg(el) || !visible(el)) continue;
+      if (el.closest(hollowSkip) || el.querySelector(hollowSkip)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height < 260) continue;
+      const ink = [];
+      for (const child of el.querySelectorAll("*")) {
+        if (!visible(child) || isBg(child)) continue;
+        if (child.closest("svg") && child.tagName !== "svg") continue;
+        const cr = child.getBoundingClientRect();
+        if (cr.width < 2 || cr.height < 2) continue;
+        const leafText = (child.textContent || "").trim() && child.children.length === 0;
+        const media = child.tagName === "IMG" || child.tagName === "SVG" || child.classList?.contains("icon");
+        const slot = child.classList?.contains("card-title") || child.classList?.contains("card-body")
+          || child.classList?.contains("dg-cell-label") || child.classList?.contains("dg-cell-sub")
+          || child.classList?.contains("dg-flow-title") || child.classList?.contains("dg-flow-body")
+          || child.classList?.contains("dg-flow-num");
+        if (!leafText && !media && !slot) continue;
+        ink.push(cr);
+      }
+      if (!ink.length) {
+        add("error", "sparse-layout",
+          "Stretched card/column is empty. Size short-copy cards to their content or use a compact row (see layout-guide.md).",
+          el);
+        continue;
+      }
+      const inkTop = Math.min(...ink.map((x) => x.top));
+      const inkBottom = Math.max(...ink.map((x) => x.bottom));
+      const inkSpan = Math.max(0, inkBottom - inkTop);
+      const emptyBand = r.bottom - inkBottom;
+      const fillRatio = inkSpan / Math.max(1, r.height);
+      if (fillRatio < 0.50 && emptyBand > r.height * 0.40) {
+        add("error", "sparse-layout",
+          `Stretched card/column is hollow — content fills ~${Math.round(fillRatio * 100)}% with a ${Math.round(emptyBand)}px empty band below. Size short-copy cards to their content or use .grid-snug; stretch only charts and dense content (see layout-guide.md).`,
+          el);
+      }
     }
   }
 

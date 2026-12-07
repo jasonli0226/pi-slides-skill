@@ -4,7 +4,8 @@ Use with `review/contact-sheet.png` and each `review/slide-NN.png` open. For spe
 
 ## Blockers (must fix before export)
 
-- Box / footer overlap; content off-stage or outside safe margins
+- Box / footer overlap; content off-stage or outside safe margins; clipped text (including lane/rail labels)
+- Hollow stretched cards / columns (lint `sparse-layout` error: tall chrome with ink only in the top portion)
 - Title not a takeaway sentence (or lint `title-sentence` error)
 - Unreadable type (contrast fail, tiny text, light text on light scrim without checking)
 - Missing sources on figure slides (including `EChart`); leftovers (lorem / TODO)
@@ -14,6 +15,7 @@ Use with `review/contact-sheet.png` and each `review/slide-NN.png` open. For spe
 
 - Dense copy (>~40 words on stage)
 - Uneven card gaps / heights in a row
+- Floating or nearly-empty body (lint `sparse-layout` warn; hollow cards are blockers above)
 - Absolute-spam layout instead of `.layout-*`
 - Accent color used on more than one focal
 - More than one hero effect on a slide (lint `hero-effects`: count-up `Stat` group, `aurora`/`spotlight` background, gradient text outside a `Stat`)
