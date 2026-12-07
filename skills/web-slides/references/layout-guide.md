@@ -151,7 +151,8 @@ Equal flex columns with a colored top edge. For the fuller dotted-line roadmap, 
 - **`flex: 1 1 0`** (not bare `flex: 1` alone when you need equal columns) so basis is zero and free space splits evenly. `.u-grow` and `.layout-kpi > *` do this.
 - **`align-items: stretch`** (default for Grid; set explicitly on Flex rows of cards) so peer cards share a height.
 - **`justify-content`**: `flex-start` on content slides (hang from the title) or rely on `gap` for strips; use `center` only for sparse hero / title / quote / section / closing slides; avoid `space-between` when item count varies (last row looks ragged).
-- **Stretch charts and cards** to the leftover body height. Prefer `.layout-hero` / `.layout-compare` / `.layout-kpi` over a short island of content. `BarChart` sizes itself from the container (not a width-only aspect ratio). Omit `EChart` `height` when the chart should fill the column; pass an explicit pixel height only when you need a fixed size.
+- **Stretch charts and dense cards** to the leftover body height. Prefer `.layout-hero` / `.layout-compare` / `.layout-kpi` when the column has a chart or enough copy to fill it. `BarChart` sizes itself from the container (not a width-only aspect ratio). Omit `EChart` `height` when the chart should fill the column; pass an explicit pixel height only when you need a fixed size.
+- **Short-copy card rows stay snug.** A one-line title plus a sentence must not be stretched into a tall empty tower. Use `.grid-2.grid-snug` / `.grid-3.grid-snug` / `.grid-4.grid-snug` (or an equivalent compact row) so cards size to their content and hang from the title. Peer cards in the snug row still share height. Fill leftover body with a callout, lede or second block — do not inflate card chrome.
 
 ## Anti-patterns
 
@@ -161,7 +162,8 @@ Equal flex columns with a colored top edge. For the fuller dotted-line roadmap, 
 - **Footer collision.** Body content must stop above the sources band. Never extend padding into the footer; lint rule `footer-overlap` fails the review.
 - **Centered title openers.** Prefer the left hero + scrim recipe over `center` for `kind="title"`.
 - **Uneven cards / gaps.** Sibling cards in one row should share height; gutters between peers should match. Prefer `.layout-compare` / `.layout-kpi` over hand-tuned margins. Lint warns on `uneven-gaps` when measured gutters in a row diverge.
-- **Sparse / underfilled body.** A short chart, stub card or vertically centered stack floating in a large empty body fails first-round density. Hang content from the title and stretch it. Lint **warns** on `sparse-layout` when content boxes fill less than about 55% of `.frame-body` (title, closing, section, quote, and `.frame-center` / `.frame-title-hero` are exempt).
+- **Sparse / underfilled body.** A stub card or vertically centered stack floating in a large empty body fails first-round density. Hang content from the title. Lint **warns** on `sparse-layout` when content does not hang from the title or the body is nearly empty (title, closing, section, quote, and `.frame-center` / `.frame-title-hero` are exempt).
+- **Hollow stretched cards.** Tall `.card` / flow / cell chrome whose text and icons only occupy the top portion (large empty band below) **fails** review (`sparse-layout` error). Stretch-to-fill stays correct for charts and dense content; short copy must use a snug / compact row instead of empty towers.
 - **Fixed pixel columns** that ignore the 1920 stage padding. Use `fr`, `%` of the body, or the named layouts.
 
 ## 1920×1080 overflow rules
@@ -169,13 +171,13 @@ Equal flex columns with a colored top edge. For the fuller dotted-line roadmap, 
 1. Stage is exactly **1920×1080** with `overflow: hidden`. Anything past the edge is an `off-stage` error.
 2. Safe padding is owned by SlideFrame (~120px x, 72px top, 88px bottom). Do not fight it with negative margins. The sources footer is `position: absolute; bottom: 32px` — body content must still clear that band (`footer-overlap`).
 3. `.frame-body` is `flex: 1; min-height: 0; overflow: hidden` and top-aligned. The main child stretches to the leftover height so charts can fill the column. Children that need scroll never belong on a slide — shorten copy or split the slide.
-4. Text clipped inside an `overflow: hidden` box is a `clipped` error. Shrink type, reduce nodes, or give the column more `fr`.
+4. Text clipped inside an `overflow: hidden` box — vertically or horizontally — is a `clipped` error. Narrow lane/rail labels that overflow their column also fail. Shrink type, shorten labels, reduce nodes, or give the column more `fr`.
 5. Long words / URLs: keep them in `notes` or break with shorter labels; do not rely on tiny type.
 6. After layout changes, run `npm run review` and open the PNGs — automated geometry catches spills; you still judge balance.
 
 ## Checklist before leaving a slide
 
-- [ ] Body uses a `.layout-*` / `.grid-*` / `.row`, not a pile of absolutes. Content hangs from the title; charts and cards stretch to the remaining body.
-- [ ] Peer cards share height; KPI gutters look even. No large empty band under the title or a short, chunky bar chart.
+- [ ] Body uses a `.layout-*` / `.grid-*` / `.row`, not a pile of absolutes. Content hangs from the title; charts and dense cards stretch to the remaining body; short-copy rows use `.grid-snug`.
+- [ ] Peer cards share height; KPI gutters look even. No hollow stretched cards (empty towers) and no large empty band under the title or a short, chunky bar chart.
 - [ ] No content in the footer band; contact sheet shows breathing room.
 - [ ] Review report has no `off-stage`, `footer-overlap`, `box-overlap`, `safe-margin`, `clipped`, `uneven-gaps`, or `sparse-layout` hits for this slide.

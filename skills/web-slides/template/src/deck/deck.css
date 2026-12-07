@@ -268,6 +268,13 @@ html[data-mode="print"] * { animation-play-state: paused !important; }
 .grid-3 > * > :only-child,
 .grid-4 > * > :only-child { height: 100%; min-height: 0; }
 
+/* Short-copy card rows: size to content, do not stretch into empty towers.
+   Peer cards still share height via grid stretch within the snug row. */
+.grid-snug { align-self: start; height: auto; width: 100%; }
+.grid-snug > *,
+.grid-snug > * > :only-child,
+.grid-snug .card { height: auto; }
+
 .u-min0 { min-width: 0; min-height: 0; }
 .u-grow { flex: 1 1 0; min-width: 0; }
 .card { background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border);

@@ -206,6 +206,66 @@ test("sparse-layout warns when a content slide leaves a large empty body", async
   assert.match(found[0].msg, /frame-body/);
 });
 
+test("sparse-layout errors on tall hollow cards that previously looked full", async () => {
+  const r = await lintSlide(await slideNo("governance"), () => {
+    const body = document.querySelector(".frame-body");
+    body.innerHTML = "";
+    const row = document.createElement("div");
+    row.className = "grid-4";
+    // Tall row that fills the body the way stretch-to-fill cards do, without spilling into the footer.
+    Object.assign(row.style, { height: "640px", width: "100%", alignSelf: "stretch", minHeight: "0" });
+    for (let i = 0; i < 4; i++) {
+      const card = document.createElement("div");
+      card.className = "card";
+      Object.assign(card.style, { height: "100%", minHeight: "0", overflow: "visible" });
+      card.innerHTML = `<div class="icon icon-md tone-accent"></div><div class="card-title">Title ${i}</div><div class="card-body">One short line of copy.</div>`;
+      row.appendChild(card);
+    }
+    body.appendChild(row);
+  });
+  const hollow = ruleIssues(r, "sparse-layout").filter((i) => i.level === "error");
+  assert.ok(hollow.length >= 1, JSON.stringify(r.issues));
+  assert.match(hollow[0].msg, /hollow/i);
+});
+
+test("clipped errors when a lane label is cut off horizontally", async () => {
+  const r = await lintSlide(await slideNo("layered-platform"), () => {
+    const label = document.querySelector(".dg-layer-label");
+    if (!label) throw new Error("expected a .dg-layer-label on layered-platform");
+    label.textContent = "CONTROL AND ORCHESTRATION";
+    label.className = "dg-layer-label";
+    Object.assign(label.style, {
+      overflow: "hidden",
+      whiteSpace: "nowrap",
+      maxWidth: "110px",
+      width: "110px",
+      display: "block",
+    });
+  });
+  const found = ruleIssues(r, "clipped");
+  assert.ok(found.some((i) => i.level === "error"), JSON.stringify(r.issues));
+});
+
+test("sparse-layout keeps chart-filled and title/closing slides clean", async () => {
+  for (const id of ["trend-chart", "results", "title", "closing"]) {
+    const found = ruleIssues(await lintSlide(await slideNo(id)), "sparse-layout");
+    assert.deepEqual(found, [], `${id}: ${JSON.stringify(found)}`);
+  }
+  // Title/closing stay exempt even with a planted hollow card.
+  for (const id of ["title", "closing"]) {
+    const r = await lintSlide(await slideNo(id), () => {
+      const host = document.querySelector(".frame-body") || document.querySelector(".frame");
+      if (!host) return;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = "<div class=\"card-title\">Only a title</div><div class=\"card-body\">Short.</div>";
+      Object.assign(card.style, { height: "720px", width: "420px" });
+      host.appendChild(card);
+    });
+    assert.deepEqual(ruleIssues(r, "sparse-layout"), [], `${id} exempt: ${JSON.stringify(r.issues)}`);
+  }
+});
+
 test("BarChart fills the remaining body with a capped bar thickness", async () => {
   const n = await slideNo("results");
   const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H }, reducedMotion: "reduce" });
