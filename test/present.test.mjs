@@ -571,3 +571,62 @@ test("reversing mid-transition settles on the original slide", async () => {
   });
   assert.deepEqual(m, [{ id: "slide-a", x: 0, opacity: "1" }]);
 });
+
+/**
+ * The title's Appear wrapper: slide id, clip-path, opacity, and the bottom clip inset in px.
+ * `edge` is how far the mask's bottom edge sits below the title's resting box.
+ */
+const headline = () => {
+  const stage = document.querySelector(".viewport .stage, .stage");
+  const el = stage?.querySelector(".slide-title, .hero-title")?.parentElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const sides = cs.clipPath.match(/^inset\((.*)\)$/)?.[1].match(/calc\([^)]*\)|\S+/g);
+  const toPx = (v) => [...v.matchAll(/([+-] )?(-?[\d.]+(?:e[+-]?\d+)?)(px|%)/g)]
+    .reduce((sum, [, sign, n, unit]) => sum + (sign === "- " ? -1 : 1) * n * (unit === "%" ? el.offsetHeight / 100 : 1), 0);
+  const bottom = sides ? toPx(sides[2] ?? sides[0]) : null;
+  const y = new DOMMatrix(cs.transform).m42;
+  return { id: stage.dataset.slideId, clip: cs.clipPath, bottom, opacity: cs.opacity, edge: bottom === null ? null : y - bottom };
+};
+
+test("the headline rises from behind a mask that stays still", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "slide-a"), headline));
+  const seen = samples.filter((s) => s?.id === "slide-a");
+  assert.ok(seen.some((s) => s.bottom > 0), JSON.stringify(seen.slice(0, 5)));
+  assert.equal(seen.at(-1).bottom, -24, JSON.stringify(seen.at(-1)));
+  const edges = seen.map((s) => s.edge);
+  assert.ok(Math.max(...edges) - Math.min(...edges) <= 1, `mask edge moved: ${JSON.stringify(edges)}`);
+});
+
+test("the headline is not masked in static, print or reduced motion", async () => {
+  const n = await slideNo("slide-a");
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      const m = await page.evaluate(headline);
+      assert.deepEqual([m.clip, m.opacity], ["none", "1"], query);
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "slide-a"), headline), { reducedMotion: "reduce" });
+  const seen = samples.filter((s) => s?.id === "slide-a").slice(1);
+  assert.ok(seen.length > 5);
+  for (const s of seen) assert.deepEqual([s.clip, s.opacity], ["none", "1"], JSON.stringify(seen.slice(0, 5)));
+});
+
+test("loading directly on a slide shows its headline", async () => {
+  const m = await onSlide("slide-a", async (page) => {
+    await page.waitForTimeout(1000);
+    const box = await page.evaluate(() => {
+      const t = document.querySelector(".viewport .slide-title").getBoundingClientRect();
+      const s = document.querySelector(".viewport .stage").getBoundingClientRect();
+      return t.height > 0 && t.top >= s.top && t.bottom <= s.bottom;
+    });
+    return { ...(await page.evaluate(headline)), inside: box };
+  });
+  assert.equal(m.opacity, "1");
+  assert.ok(!(m.bottom > 0) && m.inside, JSON.stringify(m));
+});
