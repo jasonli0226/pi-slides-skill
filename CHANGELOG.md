@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.13.0] — 2026-12-29
 ### Added
 - Magic Move: wrap an element in `<Magic id>` on two neighbouring slides and set `transition: "magic"` on the later one, and it glides and resizes between them. Falls back to `fade` with reduced motion or without browser support.
 - `Stat` takes `magic="id"` to move its number alone between slides.
