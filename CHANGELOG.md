@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Fixed
+- `.grid-snug` cards in a row share the tallest card's height again.
+- The sources and page-number footer sits on the slide margins at the bottom of the stage instead of being shifted right and up.
+- `LayeredArchitecture`: the lane label column is wider, rails widen to fit their label and end level with the lanes, lanes fill the diagram height, and cell icons are badges to the left of the text. Stacks of up to 4 lanes and 4 cells per lane use larger cell type.
+- `IconList`: rows are cards with a fixed gap instead of text stretched down the slide; full-width lists of 4 items or fewer use larger type.
+- `BarChart`: the gap between bars is capped, charts with up to 4 bars get thicker bars, and the citation sits under the last bar.
+- `Stat`: the label sits closer to the number, and stacked stats size to their content.
+- `C4Container`: edges are thick enough to see, attach to the box borders, and their labels sit in the gaps instead of on the boxes.
+- `Sequence`: dashed return messages stay dashed on the primary path, and labels no longer touch the lines.
+- `Mermaid`: authored label lines no longer re-wrap, edges are thicker, and edge labels no longer look like nodes.
+
 ## [0.12.0] — 2026-12-29
 ### Added
 - Fast path for decks of 5 slides or fewer: one approval, one review pass, optional critique.

@@ -1,4 +1,6 @@
-import { Bot, Database, Network, Server } from "lucide-react";
+import {
+  AppWindow, Bot, Cpu, Database, FlaskConical, GitFork, Layers, Network, Plug, Radio, Search, Server, Shield, SlidersHorizontal,
+} from "lucide-react";
 import { LayeredArchitecture, SlideFrame } from "../deck/components";
 import { defineSlide } from "../deck/types";
 import { S } from "./sources";
@@ -18,35 +20,35 @@ export default defineSlide({
           {
             id: "experience", label: "Experience", tone: "accent",
             items: [
-              { id: "web-app", label: "Web app", sub: "React", icon: Bot },
-              { id: "admin", label: "Admin", sub: "Ops console" },
-              { id: "api-clients", label: "API clients", sub: "Partners" },
+              { id: "web-app", label: "Web app", sub: "React", icon: AppWindow },
+              { id: "admin", label: "Admin", sub: "Ops console", icon: SlidersHorizontal },
+              { id: "api-clients", label: "API clients", sub: "Partners", icon: Plug },
             ],
           },
           {
             id: "edge", label: "Edge", tone: "accent-2",
             items: [
               { id: "api-gateway", label: "API gateway", sub: "Auth · rate limit", highlight: true, icon: Network },
-              { id: "cdn", label: "CDN / WAF", sub: "Edge cache" },
-              { id: "stream-gateway", label: "Stream gateway", sub: "SSE / WS" },
+              { id: "cdn", label: "CDN / WAF", sub: "Edge cache", icon: Shield },
+              { id: "stream-gateway", label: "Stream gateway", sub: "SSE / WS", icon: Radio },
             ],
           },
           {
             id: "ai", label: "AI services", tone: "accent-3",
             items: [
               { id: "orchestrator", label: "Orchestrator", sub: "Agents · tools", highlight: true, icon: Bot },
-              { id: "rag", label: "RAG service", sub: "Retrieve · rank" },
-              { id: "model-router", label: "Model router", sub: "SLA · cost" },
-              { id: "eval", label: "Eval harness", sub: "Offline · online" },
+              { id: "rag", label: "RAG service", sub: "Retrieve · rank", icon: Search },
+              { id: "model-router", label: "Model router", sub: "SLA · cost", icon: GitFork },
+              { id: "eval", label: "Eval harness", sub: "Offline · online", icon: FlaskConical },
             ],
           },
           {
             id: "data", label: "Data", tone: "muted",
             items: [
               { id: "vector-index", label: "Vector index", sub: "Embeddings", icon: Database },
-              { id: "feature-store", label: "Feature store", sub: "Online / offline" },
+              { id: "feature-store", label: "Feature store", sub: "Online / offline", icon: Layers },
               { id: "kubernetes", label: "Kubernetes", sub: "Services", icon: Server },
-              { id: "gpu-pool", label: "GPU pool", sub: "Inference" },
+              { id: "gpu-pool", label: "GPU pool", sub: "Inference", icon: Cpu },
             ],
           },
         ]}

@@ -98,7 +98,7 @@ Equal tracks, `align-items: stretch` so card heights match. For three/four peers
 </div>
 ```
 
-`0.55fr 1.45fr` (or `.layout-hero-flip` for the reverse). Same idea as an inline `style={{ gridTemplateColumns: "0.55fr 1.45fr" }}` on `.grid-2`, but named so agents reuse one pattern. The recipe stretches both columns (`align-items: stretch`); `BarChart` and `EChart` then fill the remaining height, with bar thickness capped so two or three bars do not become comically thick.
+`0.55fr 1.45fr` (or `.layout-hero-flip` for the reverse). Same idea as an inline `style={{ gridTemplateColumns: "0.55fr 1.45fr" }}` on `.grid-2`, but named so agents reuse one pattern. The recipe stretches both columns (`align-items: stretch`); `BarChart` and `EChart` then fill the remaining height, with bar thickness and row gaps capped, so two or three bars read as one group at the top of the column.
 
 
 ### Bento grid (asymmetric feature tiles)

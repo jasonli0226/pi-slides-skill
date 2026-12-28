@@ -1,7 +1,7 @@
 # Review: Agent-authored web decks
 
 Slides: 17 · errors: 0 · warnings: 0
-Build 1.4s · review 10.5s
+Build 0.8s · review 8.4s
 
 Open `contact-sheet.png` first, then each `slide-*.png`. Fix every error; justify or fix every warning.
 
@@ -56,7 +56,7 @@ Screenshot: review/slide-10-code.png
 - ok
 
 ## 11. results (results)
-Title: The scaffold builds, reviews and exports this 15-slide deck end to end on a headless box.
+Title: The scaffold builds, reviews and exports a full deck end to end on a headless box.
 Screenshot: review/slide-11-results.png
 - ok
 

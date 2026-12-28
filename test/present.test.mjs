@@ -246,6 +246,197 @@ test("clipped errors when a lane label is cut off horizontally", async () => {
   assert.ok(found.some((i) => i.level === "error"), JSON.stringify(r.issues));
 });
 
+/** Run `measure` on a static slide and return its result. */
+async function measureSlide(id, measure) {
+  const n = await slideNo(id);
+  const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H }, reducedMotion: "reduce" });
+  try {
+    await page.goto(`${url}?static&slide=${n}`);
+    await lib.waitReady(page);
+    return await page.evaluate(measure);
+  } finally {
+    await page.close();
+  }
+}
+
+test("grid-snug peers share the tallest card's height without filling the body", async () => {
+  const m = await measureSlide("governance", () => {
+    const body = document.querySelector(".frame-body");
+    const card = (copy) => `<div><div class="card"><div class="card-title">Title</div><div class="card-body">${copy}</div></div></div>`;
+    const grid = `<div class="grid-3 grid-snug">${card("Short.")}${card("Longer copy that wraps. ".repeat(8))}${card("Short.")}</div>`;
+    const heights = () => [...body.querySelectorAll(".card")].map((el) => el.getBoundingClientRect().height);
+    body.innerHTML = grid;
+    const direct = heights();
+    body.innerHTML = `<div class="layout-stack">${grid}</div>`;
+    return { direct, stacked: heights(), body: body.getBoundingClientRect().height };
+  });
+  for (const hs of [m.direct, m.stacked]) {
+    assert.equal(hs.length, 3);
+    assert.ok(Math.max(...hs) - Math.min(...hs) <= 1, JSON.stringify(m));
+    assert.ok(Math.max(...hs) < m.body * 0.7, `snug cards were stretched: ${JSON.stringify(m)}`);
+  }
+});
+
+test("layered diagram rails fit their labels and end level with the lanes", async () => {
+  const m = await measureSlide("layered-platform", () => {
+    const layered = document.querySelector(".dg-layered");
+    layered.querySelectorAll(".dg-rail").forEach((el) => el.remove());
+    // Three lanes leave spare height, which is where the rail used to overhang.
+    [...layered.querySelectorAll(".dg-layer")].slice(3).forEach((el) => el.remove());
+    const rail = document.createElement("div");
+    rail.className = "dg-rail dg-rail-right dg-tone-accent-2";
+    rail.innerHTML = '<div class="dg-rail-label">Guardrails</div><ul><li>Token AA</li></ul>';
+    layered.querySelector(".dg-layers").after(rail);
+    const label = rail.querySelector(".dg-rail-label");
+    const box = (el) => el.getBoundingClientRect();
+    return {
+      labelOverflow: label.scrollWidth - label.clientWidth,
+      railBottom: box(rail).bottom,
+      laneBottom: box([...layered.querySelectorAll(".dg-layer")].at(-1)).bottom,
+    };
+  });
+  assert.ok(m.labelOverflow <= 0, JSON.stringify(m));
+  assert.ok(Math.abs(m.railBottom - m.laneBottom) <= 1, JSON.stringify(m));
+});
+
+test("layered cells put a badge left of the copy, on every cell of the example", async () => {
+  const cells = await measureSlide("layered-platform", () => [...document.querySelectorAll(".dg-cell")].map((el) => {
+    const icon = el.querySelector(".icon")?.getBoundingClientRect();
+    const copy = el.querySelector(".dg-cell-copy")?.getBoundingClientRect();
+    return icon && copy && {
+      size: icon.width,
+      labelPx: parseFloat(getComputedStyle(el.querySelector(".dg-cell-label")).fontSize),
+      lines: Math.round(el.querySelector(".dg-cell-label").getBoundingClientRect().height / 30),
+      gap: copy.left - icon.right,
+      offCenter: Math.abs((icon.top + icon.bottom) / 2 - (copy.top + copy.bottom) / 2),
+    };
+  }));
+  assert.equal(cells.length, 14);
+  for (const c of cells) {
+    assert.ok(c, "a cell has no icon or copy block");
+    assert.ok(c.size === 56 && c.labelPx === 26 && c.lines === 1 && c.gap >= 8 && c.offCenter <= 1, JSON.stringify(c));
+  }
+});
+
+test("layered cells stay compact when the stack is too narrow for the larger tier", async () => {
+  const m = await measureSlide("layered-platform", () => {
+    document.querySelector(".dg-layered").style.width = "1100px";
+    const el = document.querySelector(".dg-cell");
+    return { icon: el.querySelector(".icon").getBoundingClientRect().width, label: getComputedStyle(el.querySelector(".dg-cell-label")).fontSize };
+  });
+  assert.deepEqual(m, { icon: 48, label: "22px" });
+});
+
+test("C4 edges are visible, end on box edges, and keep labels off the boxes", async () => {
+  const m = await measureSlide("c4-context", () => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+    const svg = document.querySelector(".dg-c4-edges");
+    const o = svg.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll(".dg-c4-node")].map(box);
+    // Distance from a point to the nearest box outline.
+    const toEdge = (x, y) => Math.min(...nodes.map((n) => {
+      const dx = Math.max(n.l - x, 0, x - n.r), dy = Math.max(n.t - y, 0, y - n.b);
+      return dx || dy ? Math.hypot(dx, dy) : Math.min(x - n.l, n.r - x, y - n.t, n.b - y);
+    }));
+    const paths = [...svg.querySelectorAll(":scope > path")];
+    return {
+      widths: paths.map((p) => parseFloat(getComputedStyle(p).strokeWidth)),
+      ends: paths.flatMap((p) => [p.getPointAtLength(0), p.getPointAtLength(p.getTotalLength())])
+        .map((q) => toEdge(o.left + q.x, o.top + q.y)),
+      overlaps: [...document.querySelectorAll(".dg-c4-edge-label")].filter((el) => {
+        const r = box(el);
+        return nodes.some((n) => Math.min(r.r, n.r) - Math.max(r.l, n.l) > 1 && Math.min(r.b, n.b) - Math.max(r.t, n.t) > 1);
+      }).map((el) => el.textContent),
+    };
+  });
+  assert.equal(m.widths.length, 4);
+  for (const w of m.widths) assert.ok(w >= 2, JSON.stringify(m));
+  for (const d of m.ends) assert.ok(d <= 2, JSON.stringify(m));
+  assert.deepEqual(m.overlaps, []);
+});
+
+test("sequence returns stay dashed on the path and labels clear every line", async () => {
+  const m = await measureSlide("chat-sequence", () => [...document.querySelectorAll(".dg-seq-line")].map((el) => ({
+    dashed: getComputedStyle(el).backgroundImage.includes("repeating-linear-gradient"),
+    gap: el.getBoundingClientRect().top - el.querySelector(".dg-seq-label").getBoundingClientRect().bottom,
+  })));
+  assert.deepEqual(m.map((x) => x.dashed), [false, false, false, true, true, true]);
+  for (const x of m) assert.ok(x.gap >= 4, JSON.stringify(m));
+});
+
+test("Mermaid keeps authored label lines and draws edges at least 2px wide", async () => {
+  const m = await measureSlide("architecture", () => ({
+    nodeHeights: [...document.querySelectorAll(".mermaid-box g.node")].map((el) => el.getBoundingClientRect().height),
+    widths: [...document.querySelectorAll(".mermaid-box .flowchart-link")].map((el) => parseFloat(getComputedStyle(el).strokeWidth)),
+  }));
+  assert.equal(m.nodeHeights.length, 5);
+  assert.ok(Math.max(...m.nodeHeights) <= 150, `a label wrapped past two lines: ${JSON.stringify(m)}`);
+  assert.equal(m.widths.length, 5);
+  for (const w of m.widths) assert.ok(w >= 2, JSON.stringify(m));
+});
+
+test("footer is pinned to the slide margins below the body", async () => {
+  const m = await measureSlide("governance", () => {
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const pad = parseFloat(getComputedStyle(document.querySelector(".frame")).paddingRight);
+    const stage = box(".stage"), footer = box(".frame-footer");
+    return {
+      pad,
+      left: footer.left - stage.left,
+      right: stage.right - box(".page-no").right,
+      bottom: stage.bottom - footer.bottom,
+      belowBody: footer.top - box(".frame-body").bottom,
+    };
+  });
+  assert.ok(Math.abs(m.left - m.pad) <= 1, JSON.stringify(m));
+  assert.ok(Math.abs(m.right - m.pad) <= 1, JSON.stringify(m));
+  assert.ok(Math.abs(m.bottom - 32) <= 1, JSON.stringify(m));
+  assert.ok(m.belowBody >= 0, JSON.stringify(m));
+});
+
+test("BarChart caps the space between bars and hangs them from the top", async () => {
+  const m = await measureSlide("results", () => {
+    const box = (el) => el.getBoundingClientRect();
+    const bars = [...document.querySelectorAll(".chart-bar")].map(box);
+    return {
+      barH: bars[0].height,
+      gaps: bars.slice(1).map((b, i) => b.top - bars[i].bottom),
+      topPad: bars[0].top - box(document.querySelector(".chart")).top,
+      citeGap: box(document.querySelector(".chart-cite")).top - bars.at(-1).bottom,
+    };
+  });
+  for (const gap of m.gaps) assert.ok(gap <= m.barH, JSON.stringify(m));
+  assert.ok(m.topPad <= 48, JSON.stringify(m));
+  assert.ok(m.citeGap >= 0 && m.citeGap <= 48, JSON.stringify(m));
+});
+
+test("IconList rows keep a fixed gap and size to their copy", async () => {
+  const m = await measureSlide("lessons", () => {
+    const rows = [...document.querySelectorAll(".icon-list-item")].map((el) => el.getBoundingClientRect());
+    return {
+      heights: rows.map((r) => r.height),
+      gaps: rows.slice(1).map((r, i) => r.top - rows[i].bottom),
+      fontSize: parseFloat(getComputedStyle(document.querySelector(".icon-list-item")).fontSize),
+    };
+  });
+  assert.equal(m.heights.length, 4);
+  for (const h of m.heights) assert.ok(h <= 130, `row stretched: ${JSON.stringify(m)}`);
+  for (const gap of m.gaps) assert.ok(Math.abs(gap - 24) <= 1, JSON.stringify(m));
+  assert.equal(m.fontSize, 36);
+});
+
+test("stacked stats size to their content", async () => {
+  const m = await measureSlide("results", () => {
+    const stat = document.querySelector(".stat").outerHTML;
+    document.querySelector(".frame-body").innerHTML = `<div class="layout-stack">${stat}${stat}</div>`;
+    const [a, b] = [...document.querySelectorAll(".stat")].map((el) => el.getBoundingClientRect());
+    const label = document.querySelector(".stat-label").getBoundingClientRect();
+    return { slack: a.bottom - label.bottom, gap: b.top - a.bottom };
+  });
+  assert.ok(Math.abs(m.slack) <= 1, JSON.stringify(m));
+  assert.ok(Math.abs(m.gap - 48) <= 1, JSON.stringify(m));
+});
+
 test("sparse-layout keeps chart-filled and title/closing slides clean", async () => {
   for (const id of ["trend-chart", "results", "title", "closing"]) {
     const found = ruleIssues(await lintSlide(await slideNo(id)), "sparse-layout");
@@ -286,7 +477,7 @@ test("BarChart fills the remaining body with a capped bar thickness", async () =
     });
     assert.ok(metrics.barHeights.length === 3, JSON.stringify(metrics));
     for (const h of metrics.barHeights) {
-      assert.ok(h >= 28 && h <= 72, `bar thickness ${h} should be capped (~28–72px): ${JSON.stringify(metrics)}`);
+      assert.ok(h >= 28 && h <= 84, `bar thickness ${h} should be capped (28–84px): ${JSON.stringify(metrics)}`);
     }
     assert.ok(metrics.chartH / metrics.bodyH >= 0.7, `chart should fill leftover body: ${JSON.stringify(metrics)}`);
     assert.ok(metrics.topGap < 48, `chart should hang from the title, not float: ${JSON.stringify(metrics)}`);

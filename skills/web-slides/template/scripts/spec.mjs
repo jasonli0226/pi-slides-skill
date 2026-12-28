@@ -88,7 +88,8 @@ const LUCIDE_ALLOW = new Set([
   "Bot", "Database", "Network", "Server", "Search", "FilePen", "Sparkles", "ShieldCheck",
   "Shield", "Check", "Rocket", "Globe", "Cloud", "Lock", "Users", "User", "Workflow",
   "Boxes", "Box", "Layers", "GitBranch", "MessageSquare", "FileText", "Settings", "Cpu",
-  "HardDrive", "Waypoints", "Share2",
+  "HardDrive", "Waypoints", "Share2", "AppWindow", "SlidersHorizontal", "Plug", "Radio", "GitFork",
+  "FlaskConical",
 ]);
 const STUB_STRIP = new Set(["evidence", "cite", "illustrative"]);
 

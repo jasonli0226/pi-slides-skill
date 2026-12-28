@@ -244,10 +244,11 @@ export function Stat({ value, decimals = 0, prefix = "", suffix = "", label, cit
   );
 }
 
-/** Cap bar thickness and spend leftover height on row gaps + modest outer padding. */
+/** Cap bar thickness and row gaps so bars read as one group; leftover height stays below the last bar. */
 export function barChartRowLayout(height: number, n: number) {
   const count = Math.max(1, n);
-  const MAX_BAR = 64, MIN_BAR = 28, MIN_GAP = 20, MIN_PAD = 8;
+  const MAX_BAR = count <= 4 ? 84 : 64, MIN_BAR = 28, MIN_GAP = 20, MIN_PAD = 8;
+  const MAX_GAP = Math.round(MAX_BAR * 0.85);
   if (height <= 0) {
     return { barH: MAX_BAR, gap: 36, pad: 12 };
   }
@@ -258,7 +259,7 @@ export function barChartRowLayout(height: number, n: number) {
   const extra = height - count * MAX_BAR;
   if (extra >= 2 * MIN_PAD + (count - 1) * MIN_GAP) {
     const pad = Math.max(MIN_PAD, Math.min(extra * 0.2, 96) / 2);
-    return { barH: MAX_BAR, gap: (height - count * MAX_BAR - 2 * pad) / (count - 1), pad };
+    return { barH: MAX_BAR, gap: Math.min(MAX_GAP, (extra - 2 * pad) / (count - 1)), pad };
   }
   const pad = MIN_PAD, gap = MIN_GAP;
   const barH = (height - 2 * pad - (count - 1) * gap) / count;
@@ -294,6 +295,8 @@ export function BarChart({ data, unit = "", cite, illustrative, max, highlight, 
   const fallbackH = pad * 2 + n * barH + Math.max(0, n - 1) * gap;
   const w = box.w || 1540;
   const h = box.h || fallbackH;
+  // Lift the citation to sit under the last bar; relative offset, so the measured plot height is unaffected.
+  const citeLift = Math.max(0, h - fallbackH);
   const labelW = Math.min(440, Math.max(200, w * 0.28));
   const valueW = Math.min(200, Math.max(120, w * 0.13));
   const barW = Math.max(120, w - labelW - valueW);
@@ -322,7 +325,7 @@ export function BarChart({ data, unit = "", cite, illustrative, max, highlight, 
           })}
         </svg>
       </div>
-      <div className="chart-cite"><FigureMark cite={cite} illustrative={illustrative} /></div>
+      <div className="chart-cite" style={{ top: -citeLift }}><FigureMark cite={cite} illustrative={illustrative} /></div>
     </div>
   );
 }
@@ -345,7 +348,9 @@ export function Mermaid({ chart, height }: { chart: string; height?: number }) {
           theme: "base",
           securityLevel: "strict",
           fontFamily: cssVar("--font-body"),
-          flowchart: { curve: "basis", padding: 20, nodeSpacing: 60, rankSpacing: 70 },
+          look: "classic", // the default look caps node labels at 120px, which breaks authored lines
+          flowchart: { curve: "basis", padding: 20, nodeSpacing: 60, rankSpacing: 70, wrappingWidth: 320 },
+          themeCSS: ".flowchart-link { stroke-width: 2.5px; } .node rect, .node polygon, .node circle, .node path { stroke-width: 2px; }",
           themeVariables: {
             fontSize: "28px",
             fontFamily: cssVar("--font-body"),
@@ -359,7 +364,7 @@ export function Mermaid({ chart, height }: { chart: string; height?: number }) {
             textColor: cssVar("--text"),
             clusterBkg: cssVar("--bg-elev"),
             clusterBorder: cssVar("--border"),
-            edgeLabelBackground: cssVar("--bg-elev"),
+            edgeLabelBackground: cssVar("--bg"),
           },
         });
         const out = await mermaid.render(`m${id}`, chart);
@@ -456,14 +461,18 @@ export function Quote({ children, by, role, cite }: { children: ReactNode; by: s
   );
 }
 
-/** Bulleted list with lucide icons as markers (never emoji). */
+/** Lists up to this long get the larger icon, and the larger type when they span the slide. */
+const SHORT_ICON_LIST = 4;
+
+/** Row cards with lucide icons as markers (never emoji). */
 export function IconList({ items, stepwise = false, startAt = 1 }: {
   items: { icon: LucideIcon; text: ReactNode; tone?: "accent" | "accent-2" | "accent-3" }[]; stepwise?: boolean; startAt?: number;
 }) {
+  const short = items.length <= SHORT_ICON_LIST;
   return (
-    <Stagger className="icon-list" stepwise={stepwise} startAt={startAt}
+    <Stagger className={`icon-list${short ? " icon-list-short" : ""}`} stepwise={stepwise} startAt={startAt}
       items={items.map((it, i) => (
-        <div className="icon-list-item" key={i}><Icon icon={it.icon} tone={it.tone ?? "accent"} size="sm" /><span>{it.text}</span></div>
+        <div className="icon-list-item" key={i}><Icon icon={it.icon} tone={it.tone ?? "accent"} size={short ? "md" : "sm"} /><span>{it.text}</span></div>
       ))} />
   );
 }

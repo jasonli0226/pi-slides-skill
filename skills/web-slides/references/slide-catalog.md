@@ -47,7 +47,7 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
   - Highlighted with Shiki. `focus[i]` is the line range highlighted on step `at + i`.
 - **Timeline** `{ items: {when, title, body?}[], stepwise? }`. Use 3 to 6 items.
 - **Quote** `{ by, role?, cite }`. Quote the source verbatim.
-- **IconList** `{ items: {icon, text, tone?}[], stepwise? }`. Use 5 items or fewer.
+- **IconList** `{ items: {icon, text, tone?}[], stepwise? }`. Use 5 items or fewer. Rows are cards sized to their copy; lists of 4 or fewer get larger icons, and larger type when the list is a direct child of the slide body.
 - **Gradient** wraps one or two key words in the title or hero in accent gradient text. Use it at most once per slide.
 - **Cite** `{ id }` is an inline citation marker for text claims and table cells.
 - **Figure** `{ src, alt, fit?: "contain"|"cover", caption?, cite | illustrative, frame?, shadow?, maxHeight?, decorative? }`. Use `decorative` for imported SVG backgrounds or ornaments: empty alt, hidden from assistive tech, no cite.

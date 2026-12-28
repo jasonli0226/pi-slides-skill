@@ -4,7 +4,7 @@
  * Theme only via CSS variables. See references/diagram-guide.md.
  */
 import type { LucideIcon } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Appear, Icon, Stagger } from "./components";
 import { useIsStatic, useSlide } from "./context";
 
@@ -91,6 +91,10 @@ export type SideRail = {
   tone?: DiagramTone;
 };
 
+/** Up to this many lanes and cells per lane, cells step up one type tier (when the stack is also wide enough). */
+const ROOMY_LAYERS = 4;
+const ROOMY_COLS = 4;
+
 /**
  * Horizontal swimlane / layer map for enterprise stacks.
  * Use 3–6 layers, ≤5 cells per layer. Side rails are optional vertical concerns
@@ -112,11 +116,12 @@ export function LayeredArchitecture({
   primary_path?: Array<string | number>;
 }) {
   const maxCols = Math.max(...layers.map((l) => l.items.length), 1);
+  const roomy = layers.length <= ROOMY_LAYERS && maxCols <= ROOMY_COLS;
   const kind = stepwiseKind(stepwise);
   const walk = usePathWalk(primary_path, stepwise);
   const reveal = kind === "reveal";
   return (
-    <div className="dg-layered" data-figure="layered" data-stepwise={kind} style={{ ["--dg-cols" as string]: maxCols }}>
+    <div className={cx("dg-layered", roomy && "is-roomy")} data-figure="layered" data-stepwise={kind} style={{ ["--dg-cols" as string]: maxCols }}>
       {leftRail && (
         <div className={`dg-rail dg-rail-left ${toneClass(leftRail.tone ?? "muted")}`}>
           <div className="dg-rail-label">{leftRail.label}</div>
@@ -133,8 +138,10 @@ export function LayeredArchitecture({
                 return (
                   <div key={id} className={cx("dg-cell", it.highlight && "is-hi", walk.mark(walk.nodeState(id)))}>
                     {it.icon && <Icon icon={it.icon} size="sm" tone={iconTone(layer.tone === "muted" ? "muted" : (layer.tone ?? "accent"))} />}
-                    <div className="dg-cell-label">{it.label}</div>
-                    {it.sub && <div className="dg-cell-sub">{it.sub}</div>}
+                    <div className="dg-cell-copy">
+                      <div className="dg-cell-label">{it.label}</div>
+                      {it.sub && <div className="dg-cell-sub">{it.sub}</div>}
+                    </div>
                   </div>
                 );
               })}
@@ -346,34 +353,75 @@ export type C4Relation = {
   dashed?: boolean;
 };
 
-/** Orthogonal (elbow) path in viewBox units; returns { d, labelX, labelY }. */
-function elbow(
-  p: { x: number; y: number },
-  q: { x: number; y: number },
-  inset = 11,
-): { d: string; labelX: number; labelY: number } {
-  const dx = q.x - p.x;
-  const dy = q.y - p.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const x1 = p.x + (dx / len) * inset;
-  const y1 = p.y + (dy / len) * inset;
-  const x2 = q.x - (dx / len) * inset;
-  const y2 = q.y - (dy / len) * inset;
-  // Prefer a clean H-V-H or V-H-V elbow through the midpoints.
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    const mx = (x1 + x2) / 2;
-    return {
-      d: `M ${x1.toFixed(2)} ${y1.toFixed(2)} L ${mx.toFixed(2)} ${y1.toFixed(2)} L ${mx.toFixed(2)} ${y2.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)}`,
-      labelX: mx,
-      labelY: (y1 + y2) / 2,
-    };
+type Box = { x: number; y: number; w: number; h: number };
+type EdgeRoute = {
+  d: string;
+  /** label anchor in stage pixels */
+  labelX: number;
+  labelY: number;
+  /** above / beside a straight line, or centred on a gutter run */
+  place: "above" | "beside" | "on";
+  /** keeps a label inside the gap between two boxes in a row */
+  maxLabelW?: number;
+};
+
+const LABEL_INSET = 8;
+
+/**
+ * Orthogonal route between two measured boxes, attached to their borders.
+ * Same row or column: a straight line. Otherwise: out of the top/bottom, along the
+ * row gutter next to the source, then into the target. Those bends attach a quarter
+ * of the way in, so they never share the midpoint a straight line uses.
+ */
+function routeEdge(a: Box, b: Box): EdgeRoute {
+  const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
+  if (bottom > top) {
+    const y = (top + bottom) / 2;
+    const right = b.x > a.x;
+    const x1 = right ? a.x + a.w : a.x;
+    const x2 = right ? b.x : b.x + b.w;
+    return { d: `M ${x1} ${y} L ${x2} ${y}`, labelX: (x1 + x2) / 2, labelY: y, place: "above",
+      maxLabelW: Math.max(0, Math.abs(x2 - x1) - 2 * LABEL_INSET) };
   }
-  const my = (y1 + y2) / 2;
-  return {
-    d: `M ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x1.toFixed(2)} ${my.toFixed(2)} L ${x2.toFixed(2)} ${my.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)}`,
-    labelX: (x1 + x2) / 2,
-    labelY: my,
-  };
+  const down = b.y > a.y;
+  const y1 = down ? a.y + a.h : a.y;
+  const y2 = down ? b.y : b.y + b.h;
+  const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w);
+  if (right > left) {
+    const x = (left + right) / 2;
+    return { d: `M ${x} ${y1} L ${x} ${y2}`, labelX: x, labelY: (y1 + y2) / 2, place: "beside" };
+  }
+  const dir = b.x > a.x ? 1 : -1;
+  const x1 = a.x + a.w / 2 + dir * a.w / 4;
+  const x2 = b.x + b.w / 2 - dir * b.w / 4;
+  const y = (y1 + y2) / 2;
+  return { d: `M ${x1} ${y1} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y2}`, labelX: (x1 + x2) / 2, labelY: y, place: "on" };
+}
+
+/** Node boxes and grid size in untransformed stage pixels, kept current as fonts load or the stage resizes. */
+function useNodeBoxes(nodes: C4Node[]) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<{ w: number; h: number; boxes: Record<string, Box> }>({ w: 0, h: 0, boxes: {} });
+  const ids = JSON.stringify(nodes.map((n) => n.id));
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const els = [...grid.children] as HTMLElement[];
+    const measure = () => {
+      const boxes = Object.fromEntries((JSON.parse(ids) as string[]).flatMap((id, i) => {
+        const el = els[i];
+        return el ? [[id, { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }]] : [];
+      }));
+      const next = { w: grid.offsetWidth, h: grid.offsetHeight, boxes };
+      setLayout((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(grid);
+    els.forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [ids]);
+  return { gridRef, layout };
 }
 
 /**
@@ -412,27 +460,19 @@ export function C4Container({
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
   const walk = usePathWalk(primary_path, stepwise);
   const kind = stepwiseKind(stepwise);
-  const center = (n: C4Node) => {
-    const rs = n.rowSpan ?? 1;
-    const cs = n.colSpan ?? 1;
-    return {
-      x: ((n.col - 1 + cs / 2) / cols) * 100,
-      y: ((n.row - 1 + rs / 2) / rMax) * 100,
-    };
-  };
+  const { gridRef, layout } = useNodeBoxes(nodes);
 
   const edges = relations.flatMap((rel, i) => {
-    const a = byId[rel.from];
-    const b = byId[rel.to];
+    const a = layout.boxes[rel.from];
+    const b = layout.boxes[rel.to];
     if (!a || !b) return [];
-    const e = elbow(center(a), center(b));
-    return [{ ...e, rel, i }];
+    return [{ ...routeEdge(a, b), rel, i }];
   });
 
   return (
     <div className="dg-c4" data-figure="c4" data-c4-level={level} data-stepwise={kind} style={{ ["--dg-c4-cols" as string]: cols, ["--dg-c4-rows" as string]: rMax }}>
       <div className="dg-c4-stage">
-        <svg className="dg-c4-edges" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        <svg className="dg-c4-edges" viewBox={`0 0 ${layout.w || 1} ${layout.h || 1}`} aria-hidden>
           <defs>
             <marker id={`dg-arrow-${uid}`} markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
               <path d="M0,0 L5,2.5 L0,5 Z" fill="var(--text-muted)" />
@@ -448,15 +488,14 @@ export function C4Container({
             return (
               <path key={i} d={d} fill="none" className={walk.mark(state)}
                 stroke={accent ? "var(--accent)" : "var(--text-muted)"}
-                strokeWidth={accent ? 0.55 : 0.4}
-                strokeOpacity={state === "dim" ? 0.45 : (accent ? 0.85 : 0.55)}
-                strokeDasharray={rel.dashed ? "1.4 1.1" : undefined}
-                markerEnd={`url(#${accent ? `dg-arrow-hi-${uid}` : `dg-arrow-${uid}`})`}
-                vectorEffect="non-scaling-stroke" />
+                strokeWidth={accent ? 3 : 2.5}
+                strokeOpacity={state === "dim" ? 0.45 : (accent ? 0.9 : 0.75)}
+                strokeDasharray={rel.dashed ? "9 6" : undefined}
+                markerEnd={`url(#${accent ? `dg-arrow-hi-${uid}` : `dg-arrow-${uid}`})`} />
             );
           })}
         </svg>
-        <div className="dg-c4-grid">
+        <div className={cx("dg-c4-grid", rMax > 3 && "is-tall")} ref={gridRef}>
           {nodes.map((n, i) => (
             <Appear key={n.id} variant="fade" delay={0.06 * i}
               className={cx("dg-c4-node", `kind-${n.kind}`, (n.highlight || n.kind === "system") && "is-hi", walk.mark(walk.nodeState(n.id)))}
@@ -471,10 +510,10 @@ export function C4Container({
             </Appear>
           ))}
         </div>
-        {edges.map(({ labelX, labelY, rel, i }) => (
+        {edges.map(({ labelX, labelY, place, maxLabelW, rel, i }) => (
           rel.label ? (
-            <div key={`lbl-${i}`} className={cx("dg-c4-edge-label", rel.dashed && "is-dashed", walk.mark(walk.edgeState(rel.from, rel.to)))}
-              style={{ left: `${labelX}%`, top: `${labelY}%` }}>
+            <div key={`lbl-${i}`} className={cx("dg-c4-edge-label", `is-${place}`, rel.dashed && "is-dashed", walk.mark(walk.edgeState(rel.from, rel.to)))}
+              style={{ left: labelX, top: labelY, maxWidth: maxLabelW }}>
               {rel.label}
             </div>
           ) : null
