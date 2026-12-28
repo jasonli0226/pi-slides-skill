@@ -4,8 +4,9 @@
  * Theme only via CSS variables. See references/diagram-guide.md.
  */
 import type { LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Appear, Icon, Stagger } from "./components";
+import { Appear, Icon, Stagger, motionScale, useInstantMotion } from "./components";
 import { useIsStatic, useSlide } from "./context";
 
 export type DiagramTone = "accent" | "accent-2" | "accent-3" | "muted" | "surface";
@@ -309,7 +310,7 @@ export function Sequence({
             const reverse = b < a;
             const hop = walk.mark(messageState(i));
             return (
-              <Appear key={`${m.from}-${m.to}-${i}`} at={reveal ? i + 1 : 0} delay={reveal ? 0 : 0.06 * i}
+              <Appear key={`${m.from}-${m.to}-${i}`} variant={reverse ? "wipe-rev" : "wipe"} at={reveal ? i + 1 : 0} delay={reveal ? 0 : 0.06 * i}
                 className={cx("dg-seq-msg", hop)} style={{ gridColumn: `${left + 1} / span ${span + 1}`, gridRow: i + 1, ["--dg-span" as string]: span + 1 }}>
                 {m.note && <div className="dg-seq-note">{m.note}</div>}
                 <div className={cx("dg-seq-line", m.dashed && "is-dashed", reverse && "is-rev", hop)}>
@@ -366,6 +367,11 @@ type EdgeRoute = {
 };
 
 const LABEL_INSET = 8;
+
+/** Edge draw-in, in seconds before `--motion-scale`: edges follow the nodes, each label follows its edge. */
+const EDGE_DRAW = { delay: 0.3, stagger: 0.06, duration: 0.5, labelDelay: 0.6 };
+/** Wider than the 15px arrowhead, so the mask never shaves it. */
+const EDGE_MASK_STROKE = 20;
 
 /**
  * Orthogonal route between two measured boxes, attached to their borders.
@@ -461,6 +467,8 @@ export function C4Container({
   const walk = usePathWalk(primary_path, stepwise);
   const kind = stepwiseKind(stepwise);
   const { gridRef, layout } = useNodeBoxes(nodes);
+  const instant = useInstantMotion();
+  const maskId = (i: number) => `dg-draw-${uid}-${i}`;
 
   const edges = relations.flatMap((rel, i) => {
     const a = layout.boxes[rel.from];
@@ -480,6 +488,16 @@ export function C4Container({
             <marker id={`dg-arrow-hi-${uid}`} markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto">
               <path d="M0,0 L5,2.5 L0,5 Z" fill="var(--accent)" />
             </marker>
+            {/* Drawing a mask, not the edge, keeps dashes and holds the arrowhead back until the line arrives.
+                userSpaceOnUse: a straight edge has a zero-size bounding box, which would hide it. */}
+            {!instant && edges.map(({ d, i }) => (
+              <mask key={i} id={maskId(i)} maskUnits="userSpaceOnUse" x={0} y={0} width={layout.w} height={layout.h}>
+                <motion.path d={d} fill="none" stroke="white" strokeWidth={EDGE_MASK_STROKE}
+                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+                  transition={{ duration: EDGE_DRAW.duration * motionScale(),
+                    delay: (EDGE_DRAW.delay + EDGE_DRAW.stagger * i) * motionScale(), ease: [0.22, 1, 0.36, 1] }} />
+              </mask>
+            ))}
           </defs>
           {edges.map(({ d, rel, i }) => {
             const state = walk.edgeState(rel.from, rel.to);
@@ -487,6 +505,7 @@ export function C4Container({
             const accent = state === "path" || (state === "normal" && toSystem);
             return (
               <path key={i} d={d} fill="none" className={walk.mark(state)}
+                mask={instant ? undefined : `url(#${maskId(i)})`}
                 stroke={accent ? "var(--accent)" : "var(--text-muted)"}
                 strokeWidth={accent ? 3 : 2.5}
                 strokeOpacity={state === "dim" ? 0.45 : (accent ? 0.9 : 0.75)}
@@ -512,10 +531,13 @@ export function C4Container({
         </div>
         {edges.map(({ labelX, labelY, place, maxLabelW, rel, i }) => (
           rel.label ? (
-            <div key={`lbl-${i}`} className={cx("dg-c4-edge-label", `is-${place}`, rel.dashed && "is-dashed", walk.mark(walk.edgeState(rel.from, rel.to)))}
-              style={{ left: labelX, top: labelY, maxWidth: maxLabelW }}>
-              {rel.label}
-            </div>
+            // Fade a wrapper: inline opacity on the label itself would override .is-dim.
+            <Appear key={`lbl-${i}`} variant="fade" delay={EDGE_DRAW.labelDelay + EDGE_DRAW.stagger * i}>
+              <div className={cx("dg-c4-edge-label", `is-${place}`, rel.dashed && "is-dashed", walk.mark(walk.edgeState(rel.from, rel.to)))}
+                style={{ left: labelX, top: labelY, maxWidth: maxLabelW }}>
+                {rel.label}
+              </div>
+            </Appear>
           ) : null
         ))}
         {legend && (

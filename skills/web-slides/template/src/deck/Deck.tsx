@@ -1,4 +1,4 @@
-import { AnimatePresence, MotionConfig, motion, type TargetAndTransition } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SlideContext, markReadyCheck, type Mode } from "./context";
 import type { DeckConfig, TransitionName } from "./types";
@@ -9,9 +9,17 @@ export const STAGE_H = 1080;
 const params = new URLSearchParams(location.search);
 const MODE: Mode = params.has("print") ? "print" : params.has("static") ? "static" : "present";
 
-const transitions: Record<TransitionName, { initial: TargetAndTransition; animate: TargetAndTransition; exit: TargetAndTransition }> = {
+/** 1 = moving forward through the deck, -1 = moving back. */
+type Direction = 1 | -1;
+const SLIDE_SHIFT = 120;
+
+const transitions: Record<TransitionName, Variants> = {
   fade: { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } },
-  slide: { initial: { opacity: 0, x: 120 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -120 } },
+  slide: {
+    initial: (dir: Direction) => ({ opacity: 0, x: SLIDE_SHIFT * dir }),
+    animate: { opacity: 1, x: 0 },
+    exit: (dir: Direction) => ({ opacity: 0, x: -SLIDE_SHIFT * dir }),
+  },
   zoom: { initial: { opacity: 0, scale: 0.94 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 1.04 } },
   blur: {
     initial: { opacity: 0, filter: "blur(18px)" },
@@ -27,6 +35,13 @@ function parseHash(slides: DeckConfig["slides"]) {
   const index = m ? Math.min(Math.max(parseInt(m[1], 10) - 1, 0), slides.length - 1) : 0;
   const step = m && m[2] ? Math.min(parseInt(m[2], 10), slides[index].steps ?? 0) : 0;
   return { index, step };
+}
+
+type Pos = { index: number; step: number; dir: Direction };
+
+/** Position after a move. Staying on the same slide keeps the last direction. */
+function moveTo(p: Pos, index: number, step: number): Pos {
+  return { index, step, dir: index === p.index ? p.dir : index > p.index ? 1 : -1 };
 }
 
 function useStageScale(enabled: boolean) {
@@ -100,7 +115,7 @@ function StaticSlide({ config }: { config: DeckConfig }) {
 function PresentDeck({ config }: { config: DeckConfig }) {
   const { slides } = config;
   const total = slides.length;
-  const [{ index, step }, setPos] = useState(() => parseHash(slides));
+  const [{ index, step, dir }, setPos] = useState<Pos>(() => ({ ...parseHash(slides), dir: 1 }));
   const [showNotes, setShowNotes] = useState(false);
   const [overview, setOverview] = useState(false);
   const scale = useStageScale(true);
@@ -113,7 +128,10 @@ function PresentDeck({ config }: { config: DeckConfig }) {
 
   // a hand-edited URL (or back/forward) moves the deck; replaceState above does not fire this
   useEffect(() => {
-    const onHash = () => setPos(parseHash(slides));
+    const onHash = () => {
+      const target = parseHash(slides);
+      setPos((p) => moveTo(p, target.index, target.step));
+    };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, [slides]);
@@ -121,16 +139,16 @@ function PresentDeck({ config }: { config: DeckConfig }) {
   const next = useCallback(() => {
     setPos((p) => {
       const max = slides[p.index].steps ?? 0;
-      if (p.step < max) return { index: p.index, step: p.step + 1 };
-      if (p.index < total - 1) return { index: p.index + 1, step: 0 };
+      if (p.step < max) return moveTo(p, p.index, p.step + 1);
+      if (p.index < total - 1) return moveTo(p, p.index + 1, 0);
       return p;
     });
   }, [slides, total]);
 
   const prev = useCallback(() => {
     setPos((p) => {
-      if (p.step > 0) return { index: p.index, step: p.step - 1 };
-      if (p.index > 0) return { index: p.index - 1, step: slides[p.index - 1].steps ?? 0 };
+      if (p.step > 0) return moveTo(p, p.index, p.step - 1);
+      if (p.index > 0) return moveTo(p, p.index - 1, slides[p.index - 1].steps ?? 0);
       return p;
     });
   }, [slides]);
@@ -140,8 +158,8 @@ function PresentDeck({ config }: { config: DeckConfig }) {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts (Ctrl+F, Cmd+N, …) alone
       if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); }
       else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); }
-      else if (e.key === "Home") setPos({ index: 0, step: 0 });
-      else if (e.key === "End") setPos({ index: total - 1, step: 0 });
+      else if (e.key === "Home") setPos((p) => moveTo(p, 0, 0));
+      else if (e.key === "End") setPos((p) => moveTo(p, total - 1, 0));
       else if (e.key.toLowerCase() === "n") setShowNotes((v) => !v);
       else if (e.key.toLowerCase() === "o" || e.key === "Escape") setOverview((v) => !v);
       else if (e.key.toLowerCase() === "f") document.documentElement.requestFullscreen?.();
@@ -158,7 +176,7 @@ function PresentDeck({ config }: { config: DeckConfig }) {
       <div className="overview">
         {slides.map((s, i) => (
           <button key={s.id} className={`overview-item ${i === index ? "is-current" : ""}`}
-            onClick={() => { setPos({ index: i, step: 0 }); setOverview(false); }}>
+            onClick={() => { setPos((p) => moveTo(p, i, 0)); setOverview(false); }}>
             <div className="overview-thumb">
               <MotionConfig transition={{ duration: 0 }}>
                 <SlideContext.Provider value={{ step: Infinity, mode: "static", index: i, total }}>
@@ -177,9 +195,10 @@ function PresentDeck({ config }: { config: DeckConfig }) {
     <MotionConfig reducedMotion="user">
       <div className="viewport" onClick={(e) => (e.clientX > innerWidth / 3 ? next() : prev())}>
         <div className="stage-scaler" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-          <AnimatePresence mode="wait" initial={false}>
+          {/* custom goes on both: an exiting slide keeps its old props and only sees AnimatePresence's value */}
+          <AnimatePresence mode="wait" initial={false} custom={dir}>
             <motion.div key={slide.id} className="stage" data-slide-id={slide.id}
-              initial={t.initial} animate={t.animate} exit={t.exit}
+              custom={dir} variants={t} initial="initial" animate="animate" exit="exit"
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
               <SlideContext.Provider value={ctx}>
                 <slide.Component />

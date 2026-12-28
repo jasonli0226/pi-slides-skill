@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Added
+- `Appear` variants `rise`, `wipe` and `wipe-rev`. Static, print and reduced motion show their final state at once.
+
+### Changed
+- `SlideFrame` titles rise from behind a mask instead of fading up.
+- `C4Container`: edges draw from source to target, then their labels fade in.
+- `Sequence`: messages wipe in from sender to receiver.
+
+### Fixed
+- The `slide` transition mirrors when going back instead of always moving left.
+- `Sequence`: messages off the current hop now dim during a path walk, as documented (not yet under reduced motion).
+
 ## [0.12.1] — 2026-12-29
 ### Fixed
 - `.grid-snug` cards in a row share the tallest card's height again.

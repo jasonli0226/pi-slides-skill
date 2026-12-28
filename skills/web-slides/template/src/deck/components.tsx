@@ -1,4 +1,4 @@
-import { animate, motion, useInView, type Variants } from "motion/react";
+import { animate, motion, useInView, useReducedMotion, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reportError, useAsyncTask, useIsStatic, useSlide } from "./context";
@@ -6,7 +6,8 @@ import type { SlideKind, SourceRef } from "./types";
 
 /* ============================ motion primitives ============================ */
 
-export type AppearVariant = "up" | "fade" | "scale" | "blur" | "left" | "right";
+export type AppearVariant = "up" | "fade" | "scale" | "blur" | "left" | "right" | "rise" | "wipe" | "wipe-rev";
+const WIPE_OPEN = "inset(-50% -1920px -50% -1920px)";
 const variants: Record<AppearVariant, Variants> = {
   up: { hidden: { opacity: 0, y: 32 }, shown: { opacity: 1, y: 0 } },
   fade: { hidden: { opacity: 0 }, shown: { opacity: 1 } },
@@ -14,15 +15,42 @@ const variants: Record<AppearVariant, Variants> = {
   blur: { hidden: { opacity: 0, filter: "blur(12px)" }, shown: { opacity: 1, filter: "blur(0px)" } },
   left: { hidden: { opacity: 0, x: -48 }, shown: { opacity: 1, x: 0 } },
   right: { hidden: { opacity: 0, x: 48 }, shown: { opacity: 1, x: 0 } },
+  // clip-path moves with the element, so the shift and the bottom inset change together to keep the mask
+  // edge still. `transform` (not `y`) so both run on the same browser animation clock. The 24px bleed
+  // leaves room for descenders without reaching the subtitle; the sides stay open for long words.
+  rise: {
+    hidden: { transform: "translateY(calc(100% + 24px))", clipPath: "inset(-24px -1920px 100% -1920px)" },
+    shown: { transform: "translateY(calc(0% + 0px))", clipPath: "inset(-24px -1920px -24px -1920px)" },
+  },
+  // The 20% side bleed covers arrowheads and most labels while wiping. Hidden closes past it (120%), and
+  // transitionEnd opens the sides fully so an extra-long label is never cut once settled. No opacity here,
+  // so state classes such as .is-dim still apply.
+  wipe: {
+    hidden: { clipPath: "inset(-50% 120% -50% -20%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)", transitionEnd: { clipPath: WIPE_OPEN } },
+  },
+  "wipe-rev": {
+    hidden: { clipPath: "inset(-50% -20% -50% 120%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)", transitionEnd: { clipPath: WIPE_OPEN } },
+  },
 };
+/** Variants that reveal with clip-path, which `reducedMotion="user"` does not switch off. */
+const MASKED_VARIANTS: ReadonlySet<AppearVariant> = new Set<AppearVariant>(["rise", "wipe", "wipe-rev"]);
 
 /** Motion restraint from the theme (`--motion-scale`, 0.4–1.4). Read once per page. */
 let _motionScale: number | undefined;
-function motionScale() {
+export function motionScale(): number {
   if (_motionScale !== undefined) return _motionScale;
   const v = typeof document === "undefined" ? NaN : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-scale"));
   _motionScale = Number.isFinite(v) ? Math.min(1.4, Math.max(0.4, v)) : 1;
   return _motionScale;
+}
+
+/** True when masked reveals and line drawing must show their final state at once. */
+export function useInstantMotion(): boolean {
+  const isStatic = useIsStatic();
+  const reduced = useReducedMotion();
+  return isStatic || Boolean(reduced);
 }
 
 /** Reveal children. `at` = click step that shows it (0 = on slide enter). */
@@ -31,11 +59,13 @@ export function Appear({ at = 0, variant = "up", delay = 0, className, style, ch
 }) {
   const { step } = useSlide();
   const isStatic = useIsStatic();
+  const skipMask = useInstantMotion() && MASKED_VARIANTS.has(variant);
+  const instant = isStatic || skipMask;
   const shown = step >= at;
   return (
-    <motion.div className={className} style={style} variants={variants[variant]}
-      initial={isStatic ? (shown ? "shown" : "hidden") : "hidden"} animate={shown ? "shown" : "hidden"}
-      transition={{ duration: isStatic ? 0 : 0.6 * motionScale(), delay: isStatic ? 0 : delay * motionScale(), ease: [0.22, 1, 0.36, 1] }}>
+    <motion.div className={className} style={style} variants={variants[skipMask ? "fade" : variant]}
+      initial={instant ? (shown ? "shown" : "hidden") : "hidden"} animate={shown ? "shown" : "hidden"}
+      transition={{ duration: instant ? 0 : 0.6 * motionScale(), delay: instant ? 0 : delay * motionScale(), ease: [0.22, 1, 0.36, 1] }}>
       {children}
     </motion.div>
   );
@@ -157,7 +187,7 @@ export function SlideFrame({ kind = "content", kicker, title, subtitle, sources 
         {isHero && <div className={`title-scrim title-scrim-${scrimMode}`} aria-hidden />}
         <header className="frame-header">
           {kicker && <Appear variant="fade"><div className="kicker">{kicker}</div></Appear>}
-          <Appear variant="up" delay={0.05}>
+          <Appear variant="rise" delay={0.05}>
             {kind === "title" ? <h1 className="hero-title">{title}</h1> : <h2 className="slide-title">{title}</h2>}
           </Appear>
           {subtitle && <Appear variant="up" delay={0.15}><p className="subtitle">{subtitle}</p></Appear>}

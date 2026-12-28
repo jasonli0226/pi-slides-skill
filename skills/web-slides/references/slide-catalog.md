@@ -28,7 +28,9 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
   - Renders the kicker and title, then a footer with numbered sources and the page number.
   - **Title hero (photo pattern):** `backdrop` full-bleed photo + `scrim="light"` (soft white left ~45–55%, dark type) + `kicker` / takeaway title / org `subtitle` / `heroLabel` bottom-left. Auto `scrim` is light when backdrop is set. Prefer this over `center` or orb-only plates.
   - `<Cite id>` and figure `cite` props number themselves against `sources`.
-- **Appear** `{ at?: step, variant?: "up"|"fade"|"scale"|"blur"|"left"|"right", delay? }`
+- **Appear** `{ at?: step, variant?: "up"|"fade"|"scale"|"blur"|"left"|"right"|"rise"|"wipe"|"wipe-rev", delay? }`
+  - `rise` lifts content from behind a mask. `SlideFrame` titles already use it; don't repeat it in the body.
+  - `wipe` uncovers content left to right, `wipe-rev` right to left. `Sequence` messages use them, from sender to receiver.
   - Without `at`, it animates on enter. With `at={k}`, it appears on click step k.
 - **Stagger** `{ items: ReactNode[], stepwise?, startAt?, className? }`
   - Without `stepwise`, the items cascade in. With it, one item appears per click; set `steps = items.length`.
@@ -63,7 +65,7 @@ Re-exported from `components.tsx`. Read `diagram-guide.md` before picking one. T
 - **FlowSteps** `{ steps: {id?, title, body?, icon?, tone?}[], stepwise?, primary_path?, cite?, illustrative? }` — 3–6 memorable steps.
 - **Sequence** `{ actors: {id, label, tone?}[], messages: {from, to, label, dashed?, note?}[], stepwise?, primary_path?, cite?, illustrative? }` — ≤6 actors, ≤8 messages. `primary_path` is a message-index list or an actor-id walk that follows declared messages.
 - **C4Container** `{ level: "context"|"container", nodes: {id, label, kind: "person"|"system"|"container"|"external", description?, tech?, highlight?, row, col, rowSpan?, colSpan?, evidence?, illustrative?}[], relations?: {from, to, label, dashed?, evidence?}[], cols?, rows?, legend?, showRelationList?, caption?, stepwise?, primary_path?, cite?, illustrative? }`
-  - Orthogonal SVG elbows + pill edge labels. Nodes fade in (`Appear variant="fade"`) so motion does not shift the grid. `legend` overlays the stage (default on). Keep `showRelationList` false unless there is spare footer space. Set `level` (one zoom level per slide). `stepwise: "path"` walks `primary_path`; print shows the complete final state.
+  - Orthogonal SVG elbows + pill edge labels. Nodes fade in (`Appear variant="fade"`) so motion does not shift the grid, then edges draw from source to target and their labels fade in. `legend` overlays the stage (default on). Keep `showRelationList` false unless there is spare footer space. Set `level` (one zoom level per slide). `stepwise: "path"` walks `primary_path`; print shows the complete final state.
 - **DiagramLegend** `{ items: {tone?, label}[] }` — tone/kind key chips.
 - **Evidence and honesty.** On a real-repo brief, each node needs `evidence: [{ cite, path, start, end?, commit? }]` unless the diagram or that node is `illustrative`. `cite` must be a bibliography id from the slide `sources` list. Pins live in the spec / notes / footer — not as tiny `file:line` labels on the stage. Official example architecture slides are illustrative and must stay that way.
 

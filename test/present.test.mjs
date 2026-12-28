@@ -27,9 +27,11 @@ after(async () => {
   for (const fn of cleanups) fn();
 });
 
-/** Test-only slide: an EChart without a source. */
+/** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition,
+ * a click-by-click sequence, and text that overflows its box. */
 function addFixtureSlides(dir) {
   writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
+import { Sequence } from "../deck/diagrams";
 import { defineSlide } from "../deck/types";
 
 export const uncitedChart = defineSlide({
@@ -41,11 +43,51 @@ export const uncitedChart = defineSlide({
     </SlideFrame>
   ),
 });
+
+export const slideA = defineSlide({
+  id: "slide-a",
+  transition: "slide",
+  Component: () => <SlideFrame kind="closing" title="Typography gypq: a long headline that wraps onto a second line and keeps every descender" />,
+});
+
+export const slideB = defineSlide({
+  id: "slide-b",
+  transition: "slide",
+  Component: () => <SlideFrame kind="closing" title="The neighbour of slide A" />,
+});
+
+export const longWord = defineSlide({
+  id: "long-word",
+  Component: () => <SlideFrame kind="title" title="Datenschutzgrundverordnung verstehen" />,
+});
+
+const LONG_LABEL = "POST /v1/organizations/{org}/projects/{project}/deployments with idempotency key and retry budget";
+export const seqLong = defineSlide({
+  id: "seq-long",
+  steps: 2,
+  Component: () => (
+    <SlideFrame kind="architecture" title="A sequence with labels wider than their rows">
+      <Sequence stepwise="reveal" actors={["a", "b", "c", "d", "e", "f"].map((id) => ({ id, label: id.toUpperCase() }))}
+        messages={[{ from: "c", to: "d", label: LONG_LABEL }, { from: "d", to: "c", label: LONG_LABEL, dashed: true }]} />
+    </SlideFrame>
+  ),
+});
+
+export const seqReveal = defineSlide({
+  id: "seq-reveal",
+  steps: 2,
+  Component: () => (
+    <SlideFrame kind="architecture" title="A sequence that reveals one message per click">
+      <Sequence stepwise="reveal" actors={[{ id: "a", label: "Client" }, { id: "b", label: "Server" }]}
+        messages={[{ from: "a", to: "b", label: "Request" }, { from: "b", to: "a", label: "Response", dashed: true }]} />
+    </SlideFrame>
+  ),
+});
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, seqLong,"));
 }
 
 async function present(hash = "") {
@@ -484,4 +526,341 @@ test("BarChart fills the remaining body with a capped bar thickness", async () =
   } finally {
     await page.close();
   }
+});
+
+/* ---------- choreography: sampled frame by frame in present mode ---------- */
+
+const SETTLE_MS = 1800;
+
+/** Record `measure()` on every animation frame while `action` runs, for `ms`. */
+async function sampleFrames(page, action, measure, ms = SETTLE_MS) {
+  await page.evaluate((src) => {
+    const measure = (0, eval)(`(${src})`);
+    const rec = { samples: [], on: true };
+    window.__REC__ = rec;
+    const tick = () => { if (rec.on) { rec.samples.push(measure()); requestAnimationFrame(tick); } };
+    tick();
+  }, measure.toString());
+  await action();
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => { window.__REC__.on = false; return window.__REC__.samples; });
+}
+
+/** Open the deck on `from`, wait for it to settle, and hand the page to `fn`. */
+async function onSlide(from, fn, options = {}) {
+  const n = await slideNo(from);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...options });
+  try {
+    await page.goto(`${url}#/${n}`);
+    await page.waitForSelector(`.viewport .stage[data-slide-id="${from}"]`);
+    await page.waitForTimeout(300);
+    return await fn(page);
+  } finally {
+    await page.close();
+  }
+}
+const jumpTo = async (page, id) => {
+  const n = await slideNo(id);
+  return () => page.evaluate((h) => { location.hash = h; }, `#/${n}`);
+};
+
+const stageX = () => {
+  const el = document.querySelector(".viewport .stage");
+  return el && { id: el.dataset.slideId, x: new DOMMatrix(getComputedStyle(el).transform).m41 };
+};
+const xsOf = (samples, id) => samples.filter((s) => s?.id === id).map((s) => s.x);
+
+test("slide transition mirrors when going back", async () => {
+  const forward = await onSlide("slide-a", (page) => sampleFrames(page, () => page.keyboard.press("ArrowRight"), stageX));
+  const back = await onSlide("slide-b", (page) => sampleFrames(page, () => page.keyboard.press("ArrowLeft"), stageX));
+  const range = (xs) => ({ min: Math.min(...xs), max: Math.max(...xs), last: xs.at(-1) });
+  const f = { a: range(xsOf(forward, "slide-a")), b: range(xsOf(forward, "slide-b")) };
+  const r = { a: range(xsOf(back, "slide-a")), b: range(xsOf(back, "slide-b")) };
+  const msg = JSON.stringify({ f, r });
+  assert.ok(f.a.min < -5 && f.a.max <= 5, `forward exits left: ${msg}`);
+  assert.ok(f.b.max > 5 && f.b.min >= -5 && f.b.last === 0, `forward enters from the right: ${msg}`);
+  assert.ok(r.b.max > 5 && r.b.min >= -5, `back exits right: ${msg}`);
+  assert.ok(r.a.min < -5 && r.a.max <= 5 && r.a.last === 0, `back enters from the left: ${msg}`);
+});
+
+test("a backward hash jump uses the backward direction", async () => {
+  const xs = await onSlide("slide-b", async (page) =>
+    xsOf(await sampleFrames(page, await jumpTo(page, "slide-a"), stageX), "slide-b"));
+  assert.ok(Math.max(...xs) > 5, JSON.stringify(xs));
+});
+
+test("reversing mid-transition settles on the original slide", async () => {
+  const m = await onSlide("slide-a", async (page) => {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(150);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(SETTLE_MS);
+    return page.evaluate(() => [...document.querySelectorAll(".viewport .stage")].map((el) => ({
+      id: el.dataset.slideId, x: new DOMMatrix(getComputedStyle(el).transform).m41, opacity: getComputedStyle(el).opacity,
+    })));
+  });
+  assert.deepEqual(m, [{ id: "slide-a", x: 0, opacity: "1" }]);
+});
+
+/**
+ * The title's Appear wrapper: slide id, clip-path, opacity, and the bottom clip inset in px.
+ * `edge` is how far the mask's bottom edge sits below the title's resting box.
+ */
+const headline = () => {
+  const stage = document.querySelector(".viewport .stage, .stage");
+  const el = stage?.querySelector(".slide-title, .hero-title")?.parentElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const sides = cs.clipPath.match(/^inset\((.*)\)$/)?.[1].match(/calc\([^)]*\)|\S+/g);
+  const toPx = (v) => [...v.matchAll(/([+-] )?(-?[\d.]+(?:e[+-]?\d+)?)(px|%)/g)]
+    .reduce((sum, [, sign, n, unit]) => sum + (sign === "- " ? -1 : 1) * n * (unit === "%" ? el.offsetHeight / 100 : 1), 0);
+  const bottom = sides ? toPx(sides[2] ?? sides[0]) : null;
+  const y = new DOMMatrix(cs.transform).m42;
+  return { id: stage.dataset.slideId, clip: cs.clipPath, bottom, opacity: cs.opacity, edge: bottom === null ? null : y - bottom };
+};
+
+test("the headline rises from behind a mask that stays still", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "slide-a"), headline));
+  const seen = samples.filter((s) => s?.id === "slide-a");
+  assert.ok(seen.some((s) => s.bottom > 0), JSON.stringify(seen.slice(0, 5)));
+  assert.equal(seen.at(-1).bottom, -24, JSON.stringify(seen.at(-1)));
+  const edges = seen.map((s) => s.edge);
+  assert.ok(Math.max(...edges) - Math.min(...edges) <= 1, `mask edge moved: ${JSON.stringify(edges)}`);
+});
+
+test("the headline is not masked in static, print or reduced motion", async () => {
+  const n = await slideNo("slide-a");
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      const m = await page.evaluate(headline);
+      assert.deepEqual([m.clip, m.opacity], ["none", "1"], query);
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "slide-a"), headline), { reducedMotion: "reduce" });
+  const seen = samples.filter((s) => s?.id === "slide-a").slice(1);
+  assert.ok(seen.length > 5);
+  for (const s of seen) assert.deepEqual([s.clip, s.opacity], ["none", "1"], JSON.stringify(seen.slice(0, 5)));
+});
+
+test("loading directly on a slide shows its headline", async () => {
+  const m = await onSlide("slide-a", async (page) => {
+    await page.waitForTimeout(1000);
+    const box = await page.evaluate(() => {
+      const t = document.querySelector(".viewport .slide-title").getBoundingClientRect();
+      const s = document.querySelector(".viewport .stage").getBoundingClientRect();
+      return t.height > 0 && t.top >= s.top && t.bottom <= s.bottom;
+    });
+    return { ...(await page.evaluate(headline)), inside: box };
+  });
+  assert.equal(m.opacity, "1");
+  assert.ok(!(m.bottom > 0) && m.inside, JSON.stringify(m));
+});
+
+/** C4 edges and their draw masks. `drawn` is the visible share of each mask path, 0 to 1. */
+const c4Edges = () => {
+  const stage = document.querySelector(".viewport .stage, .print-page .stage[data-slide-id='c4-context'], .stage");
+  const svg = stage?.querySelector(".dg-c4-edges");
+  if (!svg) return null;
+  return {
+    id: stage.dataset.slideId,
+    masks: [...svg.querySelectorAll("mask")].map((m) => {
+      const p = m.querySelector("path");
+      return {
+        units: m.getAttribute("maskUnits"), w: Number(m.getAttribute("width")), h: Number(m.getAttribute("height")),
+        d: p.getAttribute("d"), drawn: parseFloat(getComputedStyle(p).strokeDasharray),
+      };
+    }),
+    edges: [...svg.querySelectorAll(":scope > path")].map((p) => ({
+      d: p.getAttribute("d"), masked: p.hasAttribute("mask"), dash: p.getAttribute("stroke-dasharray"),
+    })),
+  };
+};
+
+test("C4 edges draw in through a mask", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "c4-context"), c4Edges, 2200));
+  const seen = samples.filter((s) => s?.id === "c4-context" && s.masks.length);
+  assert.ok(seen.length > 0, "no edge masks were rendered");
+  const last = seen.at(-1);
+  assert.equal(last.masks.length, 4);
+  for (const [i, m] of last.masks.entries()) {
+    assert.ok(m.units === "userSpaceOnUse" && m.w > 0 && m.h > 0, JSON.stringify(m));
+    assert.equal(m.d, last.edges[i].d);
+    assert.ok(last.edges[i].masked, `edge ${i} is not masked`);
+    const drawn = seen.map((s) => s.masks[i].drawn);
+    assert.ok(drawn[0] < 0.05 && drawn.some((v) => v > 0.1 && v < 0.9) && drawn.at(-1) === 1, JSON.stringify(drawn));
+  }
+  assert.deepEqual(last.edges.map((e) => e.dash).filter(Boolean), ["9 6"]);
+});
+
+test("C4 edges are unmasked in static, print and reduced motion", async () => {
+  const n = await slideNo("c4-context");
+  const results = [];
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      results.push(await page.evaluate(() => {
+        const svg = document.querySelector(".dg-c4-edges");
+        return { masks: svg.querySelectorAll("mask").length, masked: svg.querySelectorAll("[mask]").length, edges: svg.querySelectorAll(":scope > path").length };
+      }));
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "c4-context"), c4Edges), { reducedMotion: "reduce" });
+  const reduced = samples.filter((s) => s?.id === "c4-context" && s.edges.length);
+  assert.ok(reduced.length > 5);
+  for (const s of reduced) results.push({ masks: s.masks.length, masked: s.edges.filter((e) => e.masked).length, edges: s.edges.length });
+  for (const r of results) assert.deepEqual(r, { masks: 0, masked: 0, edges: 4 });
+});
+
+test("a path walk does not restart the edge draw", async () => {
+  const { samples, opacities } = await onSlide("title", async (page) => {
+    const jump = await jumpTo(page, "c4-context");
+    const samples = await sampleFrames(page, async () => {
+      await jump();
+      await page.waitForSelector('.viewport .stage[data-slide-id="c4-context"] mask', { state: "attached", timeout: 5000 });
+      await page.waitForTimeout(500);
+      await page.keyboard.press("ArrowRight");
+    }, c4Edges);
+    return { samples, opacities: await page.evaluate(() => [...document.querySelectorAll(".dg-c4-edge-label.is-dim")].map((el) => getComputedStyle(el).opacity)) };
+  });
+  const seen = samples.filter((s) => s?.masks?.length);
+  assert.ok(seen.length > 0, "no edge masks were rendered");
+  for (let i = 0; i < 4; i++) {
+    const drawn = seen.map((s) => s.masks[i].drawn);
+    assert.ok(drawn.every((v, k) => k === 0 || v >= drawn[k - 1]) && drawn.at(-1) === 1, JSON.stringify(drawn));
+  }
+  assert.ok(opacities.length > 0 && opacities.every((o) => o === "0.65"), JSON.stringify(opacities));
+});
+
+test("loading directly on a C4 slide shows every edge", async () => {
+  const m = await onSlide("c4-context", async (page) => {
+    await page.waitForTimeout(1500);
+    return page.evaluate(c4Edges);
+  });
+  assert.equal(m.edges.length, 4);
+  assert.deepEqual(m.masks.map((x) => x.drawn), [1, 1, 1, 1]);
+});
+
+/** Sequence rows: clip insets in %, sender side, opacity and line width. */
+const seqRows = () => {
+  const stage = document.querySelector(".viewport .stage, .stage");
+  if (!stage) return null;
+  return {
+    id: stage.dataset.slideId,
+    rows: [...stage.querySelectorAll(".dg-seq-msg")].map((el) => {
+      const cs = getComputedStyle(el);
+      const v = cs.clipPath.match(/^inset\((.*)\)$/)?.[1].split(" ").map(parseFloat);
+      const right = v && (v[1] ?? v[0]);
+      return {
+        clip: cs.clipPath, opacity: cs.opacity, right, left: v && (v[3] ?? right),
+        reverse: Boolean(el.querySelector(".is-rev")), width: el.querySelector(".dg-seq-line").getBoundingClientRect().width,
+      };
+    }),
+  };
+};
+
+test("sequence messages wipe from sender to receiver", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "chat-sequence"), seqRows, 2200));
+  const seen = samples.filter((s) => s?.id === "chat-sequence");
+  const last = seen.at(-1);
+  assert.equal(last.rows.length, 6);
+  assert.ok(last.rows.some((r) => r.reverse) && last.rows.some((r) => !r.reverse));
+  for (const [i, row] of last.rows.entries()) {
+    const frames = seen.map((s) => s.rows[i]);
+    const [closing, open] = row.reverse ? ["left", "right"] : ["right", "left"];
+    assert.ok(frames.some((f) => f[closing] > 0 && f[closing] < 100), `row ${i} never wiped: ${row.clip}`);
+    assert.ok(frames.every((f) => f[open] < 0), `row ${i} is clipped on the sender side`);
+    assert.ok(row.left < 0 && row.right < 0, `row ${i} settled clipped: ${row.clip}`);
+    assert.ok(frames.every((f) => Math.abs(f.width - row.width) < 0.5), `row ${i} was stretched`);
+  }
+});
+
+test("sequence messages are unclipped in static, print and reduced motion", async () => {
+  const n = await slideNo("chat-sequence");
+  const check = (rows, where) => {
+    assert.equal(rows.length, 6, where);
+    for (const r of rows) assert.deepEqual([r.clip, r.opacity], ["none", "1"], where);
+  };
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      check(await page.evaluate(() => [...document.querySelectorAll("[data-slide-id='chat-sequence'] .dg-seq-msg")].map((el) => {
+        const cs = getComputedStyle(el);
+        return { clip: cs.clipPath, opacity: cs.opacity };
+      })), query);
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "chat-sequence"), seqRows), { reducedMotion: "reduce" });
+  const seen = samples.filter((s) => s?.id === "chat-sequence").slice(1);
+  assert.ok(seen.length > 5);
+  for (const s of seen) check(s.rows, "reduced motion");
+});
+
+test("stepping back hides a revealed message", async () => {
+  const rows = await onSlide("seq-reveal", async (page) => {
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft"]) { await page.keyboard.press(key); await page.waitForTimeout(1000); }
+    return (await page.evaluate(seqRows)).rows;
+  });
+  assert.ok(rows[0].left < 0 && rows[0].right < 0, JSON.stringify(rows[0]));
+  assert.ok(rows[1].left + rows[1].right >= 100, JSON.stringify(rows[1]));
+});
+
+/** Horizontal extent of `inner`'s text and of `outer`'s clip window, in stage px relative to `outer`. */
+const clipVsText = ([outerSel, innerSel]) => [...document.querySelectorAll(`.viewport .stage ${innerSel}`)].map((inner) => {
+  const outer = inner.closest(outerSel);
+  const box = outer.getBoundingClientRect();
+  const scale = box.width / outer.offsetWidth;
+  const range = document.createRange();
+  range.selectNodeContents(inner);
+  const text = range.getBoundingClientRect();
+  const v = getComputedStyle(outer).clipPath.match(/^inset\((.*)\)$/)?.[1].match(/calc\([^)]*\)|\S+/g) ?? ["-9999px"];
+  const px = (x) => parseFloat(x) * (x.endsWith("%") ? outer.offsetWidth / 100 : 1);
+  const right = px(v[1] ?? v[0]), left = px(v[3] ?? v[1] ?? v[0]);
+  return {
+    text: [(text.left - box.left) / scale, (text.right - box.left) / scale],
+    clip: [left, outer.offsetWidth - right], width: outer.offsetWidth,
+  };
+});
+const showsAllText = (m) => m.clip[0] <= m.text[0] && m.clip[1] >= m.text[1];
+
+test("the headline keeps a long word that overflows its box", async () => {
+  const [m] = await onSlide("title", async (page) => {
+    await (await jumpTo(page, "long-word"))();
+    await page.waitForSelector('.viewport .stage[data-slide-id="long-word"]');
+    await page.waitForTimeout(SETTLE_MS);
+    await page.evaluate(() => { document.querySelector(".viewport .hero-title").parentElement.dataset.clip = ""; });
+    return page.evaluate(clipVsText, ["[data-clip]", ".hero-title"]);
+  });
+  assert.ok(m.text[1] > m.width + 24, `the fixture should overflow: ${JSON.stringify(m)}`);
+  assert.ok(showsAllText(m), JSON.stringify(m));
+});
+
+test("sequence messages hide long labels until revealed, then show them whole", async () => {
+  const measure = (page) => page.evaluate(clipVsText, [".dg-seq-msg", ".dg-seq-label"]);
+  const { before, after } = await onSlide("title", async (page) => {
+    await (await jumpTo(page, "seq-long"))();
+    await page.waitForSelector('.viewport .stage[data-slide-id="seq-long"]');
+    await page.waitForTimeout(1000);
+    const before = await measure(page);
+    for (let i = 0; i < 2; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(1000); }
+    return { before, after: await measure(page) };
+  });
+  assert.equal(after.length, 2);
+  for (const m of after) {
+    assert.ok(m.text[1] - m.text[0] > m.width * 1.4, `the fixture should overflow: ${JSON.stringify(m)}`);
+    assert.ok(showsAllText(m), `label cut off: ${JSON.stringify(m)}`);
+  }
+  for (const m of before) assert.ok(m.clip[1] <= m.clip[0], `label visible before its click: ${JSON.stringify(m)}`);
 });
