@@ -1,57 +1,82 @@
 # pi-slides-skill
 
-An agent skill for Claude Code, Codex, [jas](https://github.com/jasonli0226/jas-agent), [pi](https://github.com/badlogic/pi-mono) and other coding agents that builds **stunning, research-backed web slide decks** as a PowerPoint alternative. Decks are React 19 + Vite + Motion apps on a 1920×1080 stage. Every slide is screenshotted and linted automatically, and the deck exports to PDF and PNG.
+[![CI](https://github.com/jasonli0226/pi-slides-skill/actions/workflows/test.yml/badge.svg)](https://github.com/jasonli0226/pi-slides-skill/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/pi-slides-skill)](https://www.npmjs.com/package/pi-slides-skill)
+![Node 20+](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Official example in the midnight theme, with motion, including a stepwise path walk on the layered, C4, and sequence slides:
+An [Agent Skills](https://agentskills.io) bundle for Claude Code, Codex, Cursor, [jas](https://github.com/jasonli0226/jas-agent), [pi](https://github.com/badlogic/pi-mono), and other coding agents that builds **research-backed, animated React web slide decks** as a PowerPoint alternative.
 
-![Demo of the official example deck in the midnight theme](examples/demo-dark-theme.gif)
+Decks run on a 1920×1080 React 19 + Vite + Motion stage, enforce citations, contrast, and layout rules through automated Playwright checks, and export cleanly to PDF and PNG.
 
-The same official example in the paper (light) theme:
+<table>
+  <tr>
+    <td align="center">
+      <img src="examples/demo-dark-theme.gif" alt="Official example deck in the midnight dark theme" />
+      <br />
+      <sub><strong>midnight</strong> (dark) — includes stepwise path walks on layered, C4, and sequence slides</sub>
+    </td>
+    <td align="center">
+      <img src="examples/demo-light-theme.gif" alt="Official example deck in the paper light theme" />
+      <br />
+      <sub><strong>paper</strong> (light) — same deck with swapped theme tokens (<a href="examples/example-deck.pdf">PDF</a>)</sub>
+    </td>
+  </tr>
+</table>
 
-![Demo of the official example deck in the paper light theme](examples/demo-light-theme.gif)
+<details>
+<summary><strong>Contact sheet &amp; slide highlights</strong> (click to expand)</summary>
 
-![Contact sheet of the example deck](examples/screenshots/contact-sheet.png)
+<br />
 
-## What it does
+![Contact sheet of the official example deck](examples/screenshots/contact-sheet.png)
 
-- **Workflow:** brief → research → **editable design spec** (`content/deck.spec.yaml`) → **your approval** → build from spec → screenshots → self-review checklist → PDF export. Regenerating stubs does not wipe `status: locked` slides.
-- **A deck standard enforced by code**, not just by instructions:
-  - Every Stat, chart or quote must cite a source listed on its slide.
-  - Titles must be full-sentence takeaways.
-  - Contrast is checked against WCAG 2.2 AA, both at the token level and in the rendered DOM.
-  - The lint fails on emoji icons, template leftovers (lorem, TODO, `{{ }}`, NaN), overflow and text under 18px.
-  - The lint warns when a slide stacks more than one hero effect (count-up Stat, glow background, gradient text).
-  - Charts are checked against the chart guide: no pie or 3D, at most 5 series with the title's series highlighted, bar axes from zero, no unjustified dual axes.
-- **13 slide types with working examples:** title, agenda, big number, architecture (Mermaid **or** React swimlanes / C4 / sequence), comparison, timeline, code walkthrough (Shiki with per-step focus), quote, results (count-up stat + animated bars, or an EChart trend), governance, lessons, closing and section.
-- **Charts:** `BarChart` for simple comparisons, plus `<EChart>` for trends, stacked part-to-whole, distributions, scatter, sankey and heatmaps. ECharts is tree-shaken and loaded only on slides that use it, renders as SVG (selectable text in the PDF), and takes its colors and fonts from the theme tokens. `skills/web-slides/references/chart-guide.md` maps the story to the chart type.
-- **Diagram guide:** `skills/web-slides/references/diagram-guide.md` teaches when to use Mermaid (≤8 nodes) vs `LayeredArchitecture`, `FlowSteps`, `Sequence`, `C4Container` (React + CSS, no heavy graph library).
-- **Layout guide:** `skills/web-slides/references/layout-guide.md` — presentation Flexbox + Grid recipes (KPI strip, compare, hero+chart), overflow rules; cites CSS Tricks Flexbox/Grid.
-- **Design spec:** `skills/web-slides/references/deck-spec.md` — YAML middle layer (slide types, layouts, components, chart data, notes) with approval gate and promote/merge rules; `npm run spec` validates and generates stubs.
-- **Media guide:** `skills/web-slides/references/media-guide.md` teaches the **agent** to copy user-provided logos/screenshots into `public/media/` and render them with `<Figure>` (alt + cite/illustrative, lint for missing alt / broken src).
-- **Swappable theme tokens:** built-ins `midnight`, `aurora`, `paper`, plus inspiration presets `tech-dark`, `bento-minimal`, `navy-pitch`. A user brand goes in `brand.css`. Prefer presets over re-scraping free packs (see `docs/template-inspiration.md`).
-- **Template inspiration:** curated free tech Google Slides / PowerPoint packs (SlidesCarnival, Slidesgo, …) used as **style references** only — palettes + layout recipes via `style:images`, never vendored PPTX. See [docs/template-inspiration.md](docs/template-inspiration.md).
-- **Style import:** `npm run style:url -- <url>`, `style:images -- <dir>` and `style:svg -- <dir>` turn a website, a mood board or SVG artwork into `style-spec.json` plus a WCAG-checked `[data-theme="brand"]`. The importer extracts colors, swaps proprietary fonts for free ones, maps layout feel to tokens and normalizes SVGs. It borrows style, never assets.
-- **Style library** (`skills/style-library/`): save / list / apply / update **named packs** (theme tokens + React/CSS patterns such as title-hero, KPI, timeline). Apply wires packs into the deck build (`brand.css`, `deck.spec.yaml`, slide TSX), not only `style-import/`. `npm run style-lib -- list`.
-- **Slide reviewer** (`skills/slide-reviewer/`): after `npm run review`, run `npm run critique` to write `review/critique.md` (overlap, density, weak titles, safe margins). Critique only — no auto-rewrite unless asked.
-- **Presenting:** arrow keys or clicks with click-steps, **N** notes, **O** overview, **F** fullscreen, and `prefers-reduced-motion` respected.
+<table>
+  <tr>
+    <td align="center">
+      <img src="examples/screenshots/slide-06-layered-platform.png" alt="Layered architecture slide" />
+      <sub>Layered architecture + path walk</sub>
+    </td>
+    <td align="center">
+      <img src="examples/screenshots/slide-07-c4-context.png" alt="C4 container diagram slide" />
+      <sub>C4 container diagram</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="examples/screenshots/slide-08-chat-sequence.png" alt="Sequence diagram slide" />
+      <sub>Sequence diagram</sub>
+    </td>
+    <td align="center">
+      <img src="examples/screenshots/slide-11-results.png" alt="Results KPI and bar chart slide" />
+      <sub>Results: count-up stat + BarChart</sub>
+    </td>
+  </tr>
+</table>
 
-## Install
+</details>
 
-The skills follow the open [Agent Skills](https://agentskills.io) format (`SKILL.md` plus scripts), so they work in any agent that reads it and can run shell commands. Install all three: `web-slides` builds decks, and `style-library` and `slide-reviewer` are its companions.
+---
+
+## Quick Start
+
+Install all three companion skills (`web-slides`, `style-library`, `slide-reviewer`).
+
+**Requirements:** Node.js 20+, npm, and Chromium for Playwright (`npx playwright install chromium`, or set `CHROME_PATH`).
 
 ### Any agent (Claude Code, Codex, Cursor, pi, …)
 
-Use the [`skills`](https://github.com/vercel-labs/skills) CLI:
+Using the [`skills`](https://github.com/vercel-labs/skills) CLI:
 
 ```bash
 # choose skills and agents interactively
 npx skills add jasonli0226/pi-slides-skill
 
-# all three skills, for every project, for specific agents
+# install all three globally for specific agents
 npx skills add jasonli0226/pi-slides-skill -g -s '*' -a claude-code -a codex
 ```
 
-Without `-g` the skills go into the current project. Update later with `npx skills update`.
+Omit `-g` to install into the current project only. Update later with `npx skills update`.
 
 ### jas
 
@@ -59,64 +84,159 @@ Without `-g` the skills go into the current project. Update later with `npx skil
 jas skill install https://github.com/jasonli0226/pi-slides-skill
 ```
 
-Add `--profile NAME` to install into a specific jas profile. jas reads the [Agent Skills](https://agentskills.io) format natively ([jas-agent](https://github.com/jasonli0226/jas-agent)).
+Add `--profile NAME` to install into a specific [jas](https://github.com/jasonli0226/jas-agent) profile.
 
 ### pi
 
-This repo is also a pi package (`"pi": { "skills": ["./skills"] }` in `package.json`).
+This repo is also a pi package (`"pi": { "skills": ["./skills"] }`):
 
 ```bash
 pi install npm:pi-slides-skill                          # from npm
 pi install git:github.com/jasonli0226/pi-slides-skill   # from GitHub
 ```
 
-Add `-l` to write to the project's `.pi/settings.json` instead of `~/.pi/agent/settings.json`. After editing the skill, run `/reload`.
+Add `-l` to write to `.pi/settings.json` instead of `~/.pi/agent/settings.json`. After editing a skill, run `/reload`.
 
 ### Manual
 
-Clone the repo and copy the three folders in `skills/` into your agent's skills folder, side by side. For example, `~/.claude/skills/` for Claude Code, `~/.pi/agent/skills/` for pi, or `~/.agents/skills/` for agents that read the shared location.
+Clone this repo and copy or symlink the three folders under `skills/` into your agent's skills directory side by side (for example `~/.claude/skills/`, `~/.pi/agent/skills/`, or `~/.agents/skills/`).
 
-### Use it
+### Try it
 
-Ask your agent for a deck ("make a 10-minute deck on …"), or call the skill by name: `/web-slides` in Claude Code, `/skill:web-slides` in pi.
+Ask your agent for a deck directly, or invoke the skill by name (`/web-slides` in Claude Code, `/skill:web-slides` in pi):
 
-Requirements: Node.js 20+, npm, and Chromium for Playwright (`npx playwright install chromium`, or set `CHROME_PATH`).
+```text
+Make a 5-slide executive pitch on our Q3 latency cut using the navy-pitch theme and export a PDF.
+```
 
-## Use the scaffold directly
+```text
+Build a 10-minute architecture walkthrough of this repository with source-backed layered and sequence diagrams.
+```
+
+```text
+Import the visual style from https://example.com, build a 7-slide product deck, and save the theme to my style library.
+```
+
+---
+
+## Included Skills
+
+| Skill | Role | When to use |
+| --- | --- | --- |
+| [`web-slides`](skills/web-slides/SKILL.md) | Deck builder & verifier | Create a new deck from brief/research, review screenshots, and export PDF/PNG. |
+| [`style-library`](skills/style-library/SKILL.md) | Reusable style packs | Save, list, apply, or update named theme + React/CSS component packs across decks. |
+| [`slide-reviewer`](skills/slide-reviewer/SKILL.md) | Visual critique phase | Inspect screenshots after `npm run review` and write `review/critique.md` (critique only — no auto-rewrites unless asked). |
+
+---
+
+## How It Works
+
+```text
+brief → research → editable YAML spec (approval) → React build → Playwright lint → visual critique → PDF / PNG
+```
+
+- **Spec-first workflow with approval gate:** Drafts `content/deck.spec.yaml` (slide types, layouts, chart data, speaker notes) for approval before authoring slides. Regenerating stubs via `npm run spec` never overwrites `status: locked` slides.
+- **Fast path for short decks:** Decks of 5 slides or fewer use a streamlined flow — one approval, one review pass, optional critique.
+
+### Deck standards enforced by code
+
+Rather than relying on prompt instructions alone, `npm run review` renders every slide in headless Chromium (`?static`) and fails the build on violations:
+
+- **Citations & claims:** Every `Stat`, chart, or quote must cite a source listed on its slide; titles must be full-sentence takeaways.
+- **Accessibility:** WCAG 2.2 AA contrast checks run at both the token level (`check:tokens`) and in the rendered DOM, and `prefers-reduced-motion` is respected.
+- **Layout & hygiene:** Fails on emoji icons, template leftovers (`lorem`, `TODO`, `{{ }}`, `NaN`), viewport overflow, text under 18px, `clipped` lane/rail labels, hollow `sparse-layout` cards, and unfinished `stub-slide`s. Warns when a slide stacks multiple hero effects.
+- **Chart rules:** No pie or 3D charts, at most 5 series with the headline series highlighted, zero-based bar axes, and no unjustified dual axes.
+
+### Slide catalog, charts & diagrams
+
+- **13 built-in slide types:** title, agenda, big number, architecture, comparison, timeline, code walkthrough (Shiki with per-step focus), quote, results, governance, lessons, closing, and section.
+- **Charts:** `BarChart` for compact comparisons and lazy-loaded SVG `<EChart>` (trends, stacked part-to-whole, distributions, scatter, sankey, heatmaps) with selectable PDF text and theme-tokenized styling.
+- **Source-backed diagrams & path walks:** Use Mermaid for small flows (≤8 nodes) and React + CSS `LayeredArchitecture`, `C4Container`, `Sequence`, and `FlowSteps` for dense architectures — supporting validated source-file evidence pins and stepwise click-through path walks.
+- **Local media:** `<Figure>` renders user logos and screenshots from `public/media/` with linted `alt` text and attribution.
+
+### Themes, brand import & style packs
+
+- **6 built-in themes:** Core `midnight`, `aurora`, and `paper`, plus inspiration presets `tech-dark`, `bento-minimal`, and `navy-pitch` (see [docs/template-inspiration.md](docs/template-inspiration.md)).
+- **Brand style import:** `npm run style:url -- <url>`, `style:images -- <dir>`, and `style:svg -- <dir>` derive a WCAG-checked `[data-theme="brand"]` in `brand.css`, swap proprietary fonts for free equivalents, and normalize SVGs — borrowing visual style, never copyrighted assets.
+- **Named style packs:** `style-library` persists and wires theme tokens + React/CSS slide patterns into new decks (`npm run style-lib -- list`).
+
+### Presenting & export
+
+- **Live present mode:** Arrow keys or clicks advance slides and click-steps; **N** toggles speaker notes, **O** opens overview, **F** toggles fullscreen.
+- **Deterministic exports:** Vector PDF (`npm run export:pdf`), pixel-exact raster PDF (`npm run export:pdf -- --raster`), and 1920×1080 PNG screenshots + `contact-sheet.png`.
+
+---
+
+## Use the Scaffold Directly
 
 ```bash
 node skills/web-slides/scripts/new-deck.mjs ./my-deck --title "Our pilot cut triage time in half." --theme midnight
 cd my-deck && npm install && npx playwright install chromium
-npm run dev          # present mode + HMR — edit slides, browser updates live
+
+npm run dev          # present mode + Vite HMR — edit slides, browser updates live
 npm run live         # HMR + watch content/deck.outline.md → generated stub slides
 npm run outline      # regenerate outline stubs once (no Vite)
-npm run spec         # validate content/deck.spec.yaml + generate stub slides (status:stub only)
-npm run review       # screenshots + lint → review/ (contact-sheet.png, report.md)
-npm run export:pdf   # export/deck.pdf   (add -- --raster for a pixel-exact PDF)
-npm run verify       # tokens + typecheck + build + review + pdf, exit code for CI
+npm run spec         # validate content/deck.spec.yaml + generate stubs (status: stub only)
+npm run review       # Playwright screenshots + DOM lint → review/ (contact-sheet.png, report.md)
+npm run critique     # write visual critique findings → review/critique.md
+npm run export:pdf   # export/deck.pdf (add -- --raster for a pixel-exact PDF)
+npm run verify       # tokens + typecheck + build + review + pdf (CI exit code)
 ```
 
-## Develop this repo
+### Live mode & outlines
+
+React slides stay the source of truth:
+
+1. `npm run dev` serves present mode with Vite HMR at `http://127.0.0.1:5173`.
+2. `npm run live` additionally watches `content/deck.outline.md` and regenerates `src/slides/generated/from-outline.tsx` (uncomment `outlineSlides` in `src/slides/index.ts` to preview). Outline stubs are intentionally thin (title + bullets) — promote each stub into a hand-crafted TSX slide before `npm run review`.
+
+---
+
+## Why React + Motion?
+
+We evaluated Slidev, reveal.js, Spectacle, and a custom React + Vite + Motion scaffold (full comparison, benchmarks, and sources in [docs/research.md](docs/research.md)):
+
+- **Deterministic self-review:** Dedicated `?static` and `?print` URL modes let Playwright screenshot slides, run DOM/contrast lints, and export PDFs reliably without fighting animation timers.
+- **Full layout & diagram freedom:** Plain TSX components let agents combine React + CSS architectural diagrams, ECharts, Shiki, and Motion without fighting Markdown slide DSL limits.
+- **Accessible by default:** Motion's `reducedMotion="user"` and WCAG 2.2 AA (4.5:1 body, 3:1 large text) checks are built into the template.
+
+---
+
+## Known Limits
+
+- Presenter view is an in-page notes overlay (**N**), not a separate dual-screen presenter window.
+- Text inside SVG charts (`EChart`) and diagrams is skipped by the DOM contrast lint; colors come from theme tokens verified by `check:tokens`.
+- Automated contrast checking covers solid and semi-transparent backgrounds; gradient text and text over glows or photos must be checked by eye during review.
+- No editable PPTX export — hand-off formats are vector/raster PDF and PNG.
+- Vector PDF drops the grain overlay and renders gradient text in solid accent color; pass `-- --raster` for a pixel-exact PDF.
+- The template's `brand.css` starts empty; generate it via `npm run style:*` or author it directly.
+- Style import is heuristic: full-bleed hero photos, videos, or cookie walls can skew color detection (pass a screenshot to `style:images` for sites that block headless browsers). SVG parsing is regex-based unless `svgo` is installed and does not resolve `<style>` block CSS classes.
+
+---
+
+## Development
 
 ```bash
-npm test              # scaffold smoke, token checks, present-mode, style-lib, critique
+npm test                                # scaffold smoke, tokens, diagram-spec, present-mode, style-lib, critique
 npm run style-lib -- list
 npm run critique -- --deck <deck-dir>
 ```
 
-The tests scaffold decks into a temp dir and run `npm ci` there, so they need network or an npm cache, plus Chromium for Playwright. CI runs them on Node 20, 22 and 24.
+Tests scaffold decks into a temp directory and run `npm ci`, so they need network access or a warm npm cache plus Chromium for Playwright. GitHub Actions runs the suite on Node 20, 22, and 24. See [docs/verification.md](docs/verification.md) and [CHANGELOG.md](CHANGELOG.md).
 
-## Repo layout
+<details>
+<summary><strong>Repository layout</strong></summary>
 
-```
-package.json                     pi package manifest (`"pi": { "skills": ["./skills"] }`)
+```text
+package.json                     npm & pi package manifest ("pi": { "skills": ["./skills"] })
 skills/web-slides/               deck builder skill
-  SKILL.md                       entry point the agent loads (frontmatter + workflow + standard)
+  SKILL.md                       entry point (frontmatter, workflow, standard)
   references/
     design-guide.md              story, layout, type scale, color, icons, motion, data
     content-and-notes.md         slide content vs speaker notes; draft both in the spec
     layout-guide.md              Flexbox + Grid recipes for the 1920×1080 stage
     deck-spec.md                 editable YAML design spec + approval / promote rules
+    chart-guide.md               story → chart type rules and ECharts config
     diagram-guide.md             scenario → diagram type, beauty rules, anti-patterns
     slide-catalog.md             slide types, component props, file skeleton
     workflow.md                  step-by-step commands and approval gate
@@ -124,16 +244,16 @@ skills/web-slides/               deck builder skill
     media-guide.md               user logos/screenshots → public/media + <Figure>
     review-checklist.md          automated + visual + facts checklist
   fixtures/style-import/         generated CC0 sample images + SVGs for the importers
-  scripts/new-deck.mjs           create a deck from the template
-  template/                      the deck engine + example slides + live outline
-    src/deck/                    Deck (modes, keys, transitions), components, CSS
-    src/theme/tokens.css         all design tokens + 6 themes (3 core + 3 inspiration presets)
-    src/theme/brand.css          where the brand theme goes
-    src/slides/                  one file per slide, sources.ts bibliography
+  scripts/new-deck.mjs           scaffold a deck from the template
+  template/                      deck engine, example slides, and scripts
+    src/deck/                    Deck (modes, keys, transitions), components, diagrams, CSS
+    src/theme/tokens.css         design tokens + 6 themes (3 core + 3 inspiration presets)
+    src/theme/brand.css          generated or custom brand theme
+    src/slides/                  one file per slide + sources.ts bibliography
     content/deck.spec.yaml       editable design spec (approval artifact)
     content/deck.outline.md      optional light outline (titles/bullets)
     scripts/                     review, critique, live, spec, watch-outline, export-pdf, check-tokens
-    scripts/style/               style:url, style:images, style:svg (+ shared color/k-means lib)
+    scripts/style/               style:url, style:images, style:svg (+ color/k-means helpers)
 skills/style-library/            named style packs (theme + component patterns)
   SKILL.md                       save / list / apply / update workflow
   references/                    pack schema, workflow, examples
@@ -143,52 +263,17 @@ skills/slide-reviewer/           screenshot critique phase (no auto-rewrite)
   SKILL.md                       critique workflow after npm run review
   references/critique-rubric.md  blockers / warns / finding template
   scripts/critique.mjs           → review/critique.md
-test/                            scaffold smoke, check, present-mode, style-lib tests
-docs/research.md                 stack comparison, decision, sources
-docs/verification.md             what was run and the results
-docs/template-inspiration.md     free-pack inspiration → presets (not vendored PPTX)
-docs/diagram-evidence-plan.md    plan for source-backed diagrams, validated IR, and path walk (v1 implements this slice)
-examples/                        example-deck.pdf, review-report.md, screenshots/
+test/                            checks, diagram-spec, smoke, present-mode, style-lib, critique tests
+docs/
+  research.md                    stack comparison, decision, sources
+  verification.md                verification runs and results
+  template-inspiration.md        free-pack inspiration → presets (no vendored PPTX)
+  diagram-evidence-plan.md       source-backed diagram IR, validation, and path walk plan
+examples/                        demo GIFs, example-deck.pdf, review-report.md, screenshots/
 ```
 
-## Live mode
-
-**React slides stay the source of truth.** For real-time updates:
-
-1. `npm run dev` — Vite HMR present mode at http://127.0.0.1:5173. Change any slide TSX, theme token, or diagram component and the stage refreshes immediately.
-2. `npm run live` — same server, plus a watcher on `content/deck.outline.md` that rewrites `src/slides/generated/from-outline.tsx`. Uncomment the `outlineSlides` import and the `...outlineSlides` spread in `src/slides/index.ts` to see stubs in the deck; then promote each stub into a hand-crafted slide file (diagrams, motion, layout) before `npm run review`.
-
-Caveat: the outline → TSX path is intentionally thin (title + bullets). It will not invent C4 / swimlanes / charts. Beauty work stays in React.
-
-## Research summary
-
-We compared Slidev, reveal.js, Spectacle and a custom React + Motion scaffold (details in [docs/research.md](docs/research.md)).
-
-- **Chosen: custom React + Vite + Motion.** The brief asked for React. Plain TSX components give agents complete layout and animation freedom with well-known libraries. Our own URL modes (`?static`, `?print`) make Playwright screenshots, DOM linting and PDF export deterministic, which is what lets the agent review its own work.
-- **Runner-up: Slidev** (Markdown + Vue). It has the richest built-ins: PPTX/PDF/PNG export via Playwright, presenter mode and Shiki Magic Move. Its plain PPTX export is images, and even `pptx-editable` keeps SVG/Mermaid as pictures.
-- **reveal.js** has Auto-Animate and fragments, and its `?print-pdf` export is documented for Chrome/Chromium. **Spectacle** is React with a `transition` prop, react-spring Appear/Stepper, and a print mode whose custom page size works fully only in Chrome.
-- **Accessibility:** WCAG 2.2 SC 1.4.3 requires 4.5:1 contrast (3:1 for large text). Motion's `reducedMotion="user"` turns off transform and layout animation for users who request it.
-
-### Sources
-
-- Slidev: [Animation](https://sli.dev/guide/animations), [Exporting](https://sli.dev/guide/exporting)
-- reveal.js: [PDF Export](https://revealjs.com/pdf-export/), [Auto-Animate](https://revealjs.com/auto-animate/), [Code](https://revealjs.com/code/)
-- Spectacle: [Introduction](https://nearform.com/open-source/spectacle/docs/), [API Reference](https://nearform.com/open-source/spectacle/docs/api-reference/)
-- Motion: [React accessibility](https://motion.dev/docs/react-accessibility)
-- Playwright: [Screenshots](https://playwright.dev/docs/screenshots)
-- W3C: [Understanding WCAG 2.2 SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
-- pi-mono: [skills.md](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md), [packages.md](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/packages.md)
-
-## Known limits
-
-- The presenter view is an in-page notes overlay, not a separate presenter window.
-- Chart text inside `EChart` is SVG, so the contrast lint skips it like other diagram text; the colors come from theme tokens that `check:tokens` covers.
-- Automatic contrast checking covers text on solid or semi-transparent backgrounds. Gradient text and text over glows or images must be checked by eye (it's on the checklist).
-- There is no editable PPTX output; hand-off is PDF and PNG.
-- The vector PDF drops the grain overlay and renders gradient text in the solid accent color. Use `--raster` for a pixel-exact copy.
-- The committed `brand.css` is empty. Generate one with `npm run style:*` or write it by hand.
-- Style import is heuristic. A page with a full-bleed hero photo or video, or a cookie wall, can skew bg or accent detection, so check the spec against the captures. Sites that block headless browsers need a user screenshot passed to `style:images`. SVG parsing is regex-based (no svgo unless installed) and does not resolve CSS classes in `<style>` blocks.
+</details>
 
 ## License
 
-MIT
+[MIT](LICENSE)
