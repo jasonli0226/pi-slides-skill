@@ -1,6 +1,6 @@
 # Style import: build a theme from a URL, images or SVGs
 
-**Prefer built-in presets first.** `tokens.css` already ships `midnight`, `aurora`, `paper`, `tech-dark`, `bento-minimal`, and `navy-pitch` (inspiration reconstructions — see `docs/template-inspiration.md`). Agents should **not** re-scrape SlidesCarnival / Slidesgo / similar free packs each run for those looks.
+**Prefer built-in presets first.** `tokens.css` already ships `midnight`, `aurora`, `paper`, `tech-dark`, `bento-minimal`, and `navy-pitch` (inspiration reconstructions — see [template-inspiration.md](https://github.com/jasonli0226/pi-slides-skill/blob/main/docs/template-inspiration.md)). Agents should **not** re-scrape SlidesCarnival / Slidesgo / similar free packs each run for those looks.
 
 Use this workflow when the user says "make it look like <*their* site>", "use our brand", "match these images", or hands you SVG artwork for a **new** brand. The result is always a **role-based theme** in `src/theme/brand.css` (`[data-theme="brand"]`), plus optional media under `public/media/`. Slides keep using tokens; never paste hex into TSX.
 

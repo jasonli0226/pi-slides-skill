@@ -27,10 +27,10 @@ npm run critique               # aggregate lint + scaffold critique.md
 # then the agent opens PNGs and fills visual findings
 ```
 
-From this repo without a deck script path:
+If the deck has no `critique` script (`<skill-dir>` is the folder that holds this `SKILL.md`, wherever your agent installed it):
 
 ```bash
-node skills/slide-reviewer/scripts/critique.mjs --deck <deck-dir>
+node <skill-dir>/scripts/critique.mjs --deck <deck-dir>
 ```
 
 ## Agent workflow

@@ -21,7 +21,7 @@ The goal is a deck that looks designed rather than generated: one clear idea per
 ## Color and theme
 
 - Every color comes from the tokens: `--bg`, `--surface`, `--text`, `--text-muted`, `--accent`, `--accent-2`, `--accent-3`, `--warning`, `--danger`, `--on-accent`.
-- Built-in themes: `midnight` (dark, default), `aurora` (dark violet), `paper` (light, print / bright rooms), plus inspiration presets `tech-dark`, `bento-minimal`, `navy-pitch` (see `docs/template-inspiration.md`). Prefer these over `style:*` unless the user supplies a new brand.
+- Built-in themes: `midnight` (dark, default), `aurora` (dark violet), `paper` (light, print / bright rooms), plus inspiration presets `tech-dark`, `bento-minimal`, `navy-pitch` (see [template-inspiration.md](https://github.com/jasonli0226/pi-slides-skill/blob/main/docs/template-inspiration.md)). Prefer these over `style:*` unless the user supplies a new brand.
 - Brand swap: copy a theme block into `src/theme/brand.css` as `[data-theme="brand"]`, set `theme: "brand"` in `src/slides/index.ts`, then run `npm run check:tokens`. Do not touch components.
 - **Matching a site, images or SVGs:** generate the brand theme with `npm run style:url|style:images|style:svg` (see `style-import.md`) instead of eyeballing hex. The importer keeps the brand hue and only shifts lightness to pass contrast. Say so if a brand color moved.
 - Don't ship the untouched template look. Pick a theme on purpose for the audience and room, and set at least the layout feel tokens below or a `style-pack` so the deck doesn't read as generic output. Leaving `midnight` with stock tokens is fine only when the user chose it.

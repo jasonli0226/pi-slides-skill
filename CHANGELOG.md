@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 - `npm run review` fails with `stub-slide` while any slide in the spec is still `status: stub`.
 
 ### Changed
+- Install docs cover any Agent Skills agent (`npx skills add`), jas and pi. Skill commands no longer assume a repo checkout.
 - New decks wire `specSlides` into `src/slides/index.ts` by default, so spec stubs no longer need uncommenting.
 
 ## [0.11.2] — 2026-12-04

@@ -1,6 +1,6 @@
 # pi-slides-skill
 
-An agent skill for the [pi coding agent](https://github.com/badlogic/pi-mono) that builds **stunning, research-backed web slide decks** as a PowerPoint alternative. Decks are React 19 + Vite + Motion apps on a 1920×1080 stage. Every slide is screenshotted and linted automatically, and the deck exports to PDF and PNG.
+An agent skill for Claude Code, Codex, [pi](https://github.com/badlogic/pi-mono), jas and other coding agents that builds **stunning, research-backed web slide decks** as a PowerPoint alternative. Decks are React 19 + Vite + Motion apps on a 1920×1080 stage. Every slide is screenshotted and linted automatically, and the deck exports to PDF and PNG.
 
 Official example in the midnight theme, with motion, including a stepwise path walk on the layered, C4, and sequence slides:
 
@@ -35,27 +35,50 @@ The same official example in the paper (light) theme:
 - **Slide reviewer** (`skills/slide-reviewer/`): after `npm run review`, run `npm run critique` to write `review/critique.md` (overlap, density, weak titles, safe margins). Critique only — no auto-rewrite unless asked.
 - **Presenting:** arrow keys or clicks with click-steps, **N** notes, **O** overview, **F** fullscreen, and `prefers-reduced-motion` respected.
 
-## Install into pi
+## Install
 
-This repo is a pi package. `package.json` declares `"pi": { "skills": ["./skills"] }`.
+The skills follow the open [Agent Skills](https://agentskills.io) format (`SKILL.md` plus scripts), so they work in any agent that reads it and can run shell commands. Install all three: `web-slides` builds decks, and `style-library` and `slide-reviewer` are its companions.
+
+### Any agent (Claude Code, Codex, Cursor, pi, …)
+
+Use the [`skills`](https://github.com/vercel-labs/skills) CLI:
 
 ```bash
-# from npm
-pi install npm:pi-slides-skill
+# choose skills and agents interactively
+npx skills add jasonli0226/pi-slides-skill
 
-# or from GitHub
-pi install git:github.com/jasonli0226/pi-slides-skill
-
-# or from a local clone
-git clone https://github.com/jasonli0226/pi-slides-skill && pi install ./pi-slides-skill
-
-# or copy only the skill
-cp -r pi-slides-skill/skills/web-slides ~/.pi/agent/skills/web-slides
-cp -r pi-slides-skill/skills/style-library ~/.pi/agent/skills/style-library
-cp -r pi-slides-skill/skills/slide-reviewer ~/.pi/agent/skills/slide-reviewer
+# all three skills, for every project, for specific agents
+npx skills add jasonli0226/pi-slides-skill -g -s '*' -a claude-code -a codex
 ```
 
-Add `-l` to `pi install` to write to the project's `.pi/settings.json` instead of `~/.pi/agent/settings.json`. Then ask pi for a deck ("make a 10-minute deck on …"), or force the skill with `/skill:web-slides`. After editing the skill, run `/reload`.
+Without `-g` the skills go into the current project. Update later with `npx skills update`.
+
+### jas
+
+```bash
+jas skill install https://github.com/jasonli0226/pi-slides-skill
+```
+
+Add `--profile NAME` to install into a specific jas profile.
+
+### pi
+
+This repo is also a pi package (`"pi": { "skills": ["./skills"] }` in `package.json`).
+
+```bash
+pi install npm:pi-slides-skill                          # from npm
+pi install git:github.com/jasonli0226/pi-slides-skill   # from GitHub
+```
+
+Add `-l` to write to the project's `.pi/settings.json` instead of `~/.pi/agent/settings.json`. After editing the skill, run `/reload`.
+
+### Manual
+
+Clone the repo and copy the three folders in `skills/` into your agent's skills folder, side by side. For example, `~/.claude/skills/` for Claude Code, `~/.pi/agent/skills/` for pi, or `~/.agents/skills/` for agents that read the shared location.
+
+### Use it
+
+Ask your agent for a deck ("make a 10-minute deck on …"), or call the skill by name: `/web-slides` in Claude Code, `/skill:web-slides` in pi.
 
 Requirements: Node.js 20+, npm, and Chromium for Playwright (`npx playwright install chromium`, or set `CHROME_PATH`).
 
@@ -88,7 +111,7 @@ The tests scaffold decks into a temp dir and run `npm ci` there, so they need ne
 ```
 package.json                     pi package manifest (`"pi": { "skills": ["./skills"] }`)
 skills/web-slides/               deck builder skill
-  SKILL.md                       entry point pi loads (frontmatter + workflow + standard)
+  SKILL.md                       entry point the agent loads (frontmatter + workflow + standard)
   references/
     design-guide.md              story, layout, type scale, color, icons, motion, data
     content-and-notes.md         slide content vs speaker notes; draft both in the spec
