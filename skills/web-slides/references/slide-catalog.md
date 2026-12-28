@@ -37,6 +37,7 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
   - Everything else cross-fades, and the arriving slide's entrance motion is already finished. Click steps still wait.
   - Give text inside a box that changes shape its own id: `<Magic id="kpi"><div>…<Magic as="span" id="kpi-num">98%</Magic></div></Magic>`.
   - Use it for elements that look alike on both slides. Different content under one id stretches while it cross-fades.
+  - For a `Stat`, pass `magic="kpi"` to the `Stat` on both slides instead of wrapping it; only the number moves. For a `Card` that changes shape, also name its text: `title={<Magic as="span" id="kpi-title">Accuracy</Magic>}`.
   - Ids must be unique per slide (`magic-duplicate`). Don't wrap `EChart` or `Mermaid`; they load late and would move while empty.
   - Falls back to `fade` for non-neighbour jumps, reduced motion, and browsers without view transitions.
 - **Stagger** `{ items: ReactNode[], stepwise?, startAt?, className? }`
@@ -44,7 +45,7 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
 - **Card** `{ icon?, title, tone?: "accent"|"accent-2"|"accent-3", highlight? }`
 - **Icon** `{ icon: LucideIcon, size?: "sm"|"md"|"lg"|"xl", tone? }`. Use lucide icons only.
 - **Pill** `{ tone?: "accent"|"accent-2"|"accent-3"|"warning"|"danger" }`
-- **Stat** `{ value: number, decimals?, prefix?, suffix?, label, cite | illustrative, size?: "md"|"lg"|"xl" }`
+- **Stat** `{ value: number, decimals?, prefix?, suffix?, label, cite | illustrative, size?: "md"|"lg"|"xl", magic? }`
   - Counts up live and shows its final value in static or print mode.
 - **BarChart** `{ data: {label, value}[], unit?, decimals?, max?, highlight?: index, cite | illustrative }`
   - Keep it to 3 to 7 bars. Give it at least about 60% of the width or the lint will flag tiny text. For lines, stacks, distributions, scatter, flows or matrices use `EChart` (`chart-guide.md`).

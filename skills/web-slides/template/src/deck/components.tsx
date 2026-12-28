@@ -2,6 +2,7 @@ import { animate, motion, useInView, useReducedMotion, type Variants } from "mot
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ShownContext, reportError, useAsyncTask, useIsStatic, useSkipEntrance, useSlide } from "./context";
+import { Magic } from "./magic";
 import type { SlideKind, SourceRef } from "./types";
 
 /* ============================ motion primitives ============================ */
@@ -253,9 +254,11 @@ export function Pill({ children, tone = "accent" }: { children: ReactNode; tone?
 }
 
 /** Big animated number. Must carry `cite` (or `illustrative`). */
-export function Stat({ value, decimals = 0, prefix = "", suffix = "", label, cite, illustrative, size = "lg" }: {
+export function Stat({ value, decimals = 0, prefix = "", suffix = "", label, cite, illustrative, size = "lg", magic }: {
   value: number; decimals?: number; prefix?: string; suffix?: string; label: ReactNode;
   cite?: string; illustrative?: boolean; size?: "md" | "lg" | "xl";
+  /** `Magic` id for the number alone. Wrapping a whole Stat in `Magic` stretches it, because it fills its container. */
+  magic?: string;
 }) {
   const skip = useSkipEntrance();
   const ref = useRef<HTMLDivElement>(null);
@@ -266,10 +269,11 @@ export function Stat({ value, decimals = 0, prefix = "", suffix = "", label, cit
     const c = animate(0, value, { duration: 1.4, ease: [0.22, 1, 0.36, 1], onUpdate: setShown });
     return () => c.stop();
   }, [inView, skip, value]);
+  const number = `${prefix}${shown.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`;
   return (
     <div className={`stat stat-${size}`} ref={ref} data-figure="stat">
       <div className="stat-value">
-        {prefix}{shown.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}
+        {magic ? <Magic as="span" id={magic} className="stat-number">{number}</Magic> : number}
         <FigureMark cite={cite} illustrative={illustrative} />
       </div>
       <div className="stat-label">{label}</div>

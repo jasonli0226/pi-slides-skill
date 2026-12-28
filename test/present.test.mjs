@@ -107,6 +107,20 @@ export const magicC = defineSlide({
   ),
 });
 
+export const statSmall = defineSlide({
+  id: "stat-small",
+  Component: () => (
+    <SlideFrame kind="closing" title="One of three numbers stands out.">
+      <div className="grid-3"><Stat magic="acc" value={98} suffix="%" size="md" label="Accuracy" illustrative /><p>Two</p><p>Three</p></div>
+    </SlideFrame>
+  ),
+});
+export const statLarge = defineSlide({
+  id: "stat-large",
+  transition: "magic",
+  Component: () => <SlideFrame kind="closing" title="Accuracy is the number that moved."><Stat magic="acc" value={98} suffix="%" size="xl" label="Accuracy" illustrative /></SlideFrame>,
+});
+
 export const longWord = defineSlide({
   id: "long-word",
   Component: () => <SlideFrame kind="title" title="Datenschutzgrundverordnung verstehen" />,
@@ -137,8 +151,8 @@ export const seqReveal = defineSlide({
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, magicA, magicB, magicC, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, magicA, magicB, magicC, seqLong,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, magicA, magicB, magicC, statLarge, statSmall, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, magicA, magicB, magicC, seqLong, statSmall, statLarge,"));
 }
 
 async function present(hash = "") {
@@ -1099,4 +1113,28 @@ test("a normal arrival still animates Stat and BarChart", async () => {
   assert.equal(last.stat, "98");
   assert.ok(seen.some((s) => Number(s.stat) < 98), "the Stat did not count up");
   assert.ok(seen.some((s) => s.bars[0] !== last.bars[0]), "the bars did not grow");
+});
+
+test("a Stat number keeps its shape during a magic move", async () => {
+  await onSlide("stat-small", async (page) => {
+    const number = () => {
+      const el = document.querySelector('.viewport [data-magic="acc"]');
+      return el && { w: el.offsetWidth, h: el.offsetHeight, text: el.textContent };
+    };
+    await page.waitForFunction(() => document.querySelector('.viewport [data-magic="acc"]')?.textContent === "98%"); // count-up done
+    const from = await page.evaluate(number);
+    const samples = await sampleFrames(page, () => page.keyboard.press("ArrowRight"), () => {
+      const cs = getComputedStyle(document.documentElement, `::view-transition-group(${window.__MAGIC_NAME__("acc")})`);
+      return { w: parseFloat(cs.width), h: parseFloat(cs.height) };
+    });
+    const to = await page.evaluate(number);
+    const parentPaint = await page.evaluate(() => getComputedStyle(document.querySelector(".viewport .stat-value")).backgroundImage);
+    assert.equal(parentPaint, "none", "the number would be painted twice");
+    assert.deepEqual([from?.text, to?.text], ["98%", "98%"], "only the number should be named");
+    assert.ok(to.w > from.w * 1.3, JSON.stringify({ from, to }));
+    const ratio = to.w / to.h;
+    const moving = samples.filter((s) => s.w > from.w + 2 && s.w < to.w - 2);
+    assert.ok(moving.length > 0, "the number never moved");
+    for (const s of [from, ...moving]) assert.ok(Math.abs(s.w / s.h - ratio) / ratio < 0.05, JSON.stringify({ from, to, s }));
+  });
 });
