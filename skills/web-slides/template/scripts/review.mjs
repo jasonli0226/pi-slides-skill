@@ -65,11 +65,20 @@ await page.screenshot({ path: join(out, "contact-sheet.png"), fullPage: true });
 await browser.close();
 await server.close();
 
-// Approved design spec must match built deck (count, ids, types) unless the user changed it after approval.
+// No unfinished stubs in the spec, approved or not, built or not. An approved design spec must also match the built deck
+// (count, ids, types) unless the user changed it after approval.
 const specFile = join(process.cwd(), "content", "deck.spec.yaml");
 if (existsSync(specFile)) {
   try {
     const spec = parseYaml(readFileSync(specFile, "utf8"));
+    const stubs = (Array.isArray(spec?.slides) ? spec.slides : []).filter((s) => s?.status === "stub");
+    for (const { id } of stubs) {
+      const at = deck.slides.findIndex((s) => s.id === id) + 1; // 0 = not in the build
+      deckIssues.push({
+        slide: at, id, level: "error", rule: "stub-slide",
+        msg: `Slide "${id}" is still status: stub in deck.spec.yaml${at ? "" : " and missing from the build (run npm run spec)"}. Promote it to its own file in src/slides/, register it in index.ts and set status: locked.`,
+      });
+    }
     if (spec && spec.approved === true && Array.isArray(spec.slides)) {
       if (spec.slides.length !== deck.slides.length) {
         deckIssues.push({

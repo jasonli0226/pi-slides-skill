@@ -31,6 +31,8 @@ Paths below are relative to this skill directory. Read files in `references/` wh
 
 Follow these steps in order, and stop at the approval gate. The full details are in `references/workflow.md`.
 
+**5 slides or fewer, no new brand?** Use the fast path at the top of `references/workflow.md`: short brief, compact spec, one approval, build, one review pass, export. Critique (step 9) is optional there; the approval gate and screenshot review are not.
+
 1. **Brief.** Get the audience, goal, length (minutes or slide count), the decision or ask, and the deadline. Also ask whether a brand palette exists, a saved **style-library** pack, or a website/images/SVGs to match (steps 5–6). If there is none, use a built-in theme (`midnight`, `aurora`, `paper`) or an inspiration preset (`tech-dark`, `bento-minimal`, `navy-pitch`) — do **not** scrape free template sites by default.
 2. **Research.** Collect sources into a working notes file with URLs and the exact figures and quotes. Prefer primary sources such as official docs, papers, filings and the user's own data. For a real-repo brief, also record the commit and the file:line excerpts behind any architecture diagram.
 3. **Design spec, then approval.** From the user's raw notes (no layout required), write `content/deck.spec.yaml` — slide order, takeaway titles, types from `references/slide-catalog.md`, layout recipes from `references/layout-guide.md`, components (Stat/BarChart/EChart/Mermaid/LayeredArchitecture/FlowSteps/Sequence/C4Container/Figure/Code/Timeline/…), text, media paths, chart data, sources, speaker notes. Read `references/content-and-notes.md` and draft takeaway titles, on-stage evidence, and speaker notes together **before** choosing a layout. Schema: `references/deck-spec.md`. **Show that file to the user, include a short speaker-notes summary, let them edit it, and wait for approval** (`approved: true` only after they say yes) before generating production React slides, unless they explicitly said to skip approval. A thin `outline.md` brainstorm is optional; `content/deck.outline.md` remains an optional light stub for `npm run live`.
@@ -85,7 +87,7 @@ Then run `npm run review`, look at the contact sheet, and report the palette, th
 
 1. **`content/deck.spec.yaml`** — editable middle layer and **approval gate** (`references/deck-spec.md`). User edits design; agent sets `approved: true` only after explicit approval, then `npm run spec` (validate + stub generate). `status: locked` slides are never overwritten.
 2. **`npm run dev`** — Vite present mode at http://127.0.0.1:5173 with HMR. Edit any `src/slides/*.tsx`, `sources.ts`, theme CSS, or diagram component; the browser updates immediately. Keys: ←/→, Space, **N** notes, **O** overview, **F** fullscreen.
-3. **`npm run live`** — same as dev, plus watches the optional light `content/deck.outline.md` → `from-outline.tsx`. Prefer the YAML spec; sync a light outline with `npm run spec -- --sync-outline`. Uncomment `specSlides` / `outlineSlides` in `index.ts` only while iterating.
+3. **`npm run live`** — same as dev, plus watches the optional light `content/deck.outline.md` → `from-outline.tsx`. Prefer the YAML spec; sync a light outline with `npm run spec -- --sync-outline`. Spec stubs are already wired into `index.ts`; for the outline, uncomment the two `outlineSlides` lines while iterating.
 
 Do not treat stubs as final deck quality. Diagrams, motion and tight layout stay in hand-written (locked) React.
 

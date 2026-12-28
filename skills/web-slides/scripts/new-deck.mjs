@@ -55,9 +55,10 @@ export default defineSlide({
 `);
   writeFileSync(join(slides, "index.ts"), `import { defineDeck } from "../deck/types";
 import title from "./01-title";
-// Design-spec / outline stubs (optional): uncomment while iterating on content/deck.spec.yaml
-// (\`npm run spec\`) or content/deck.outline.md (\`npm run live\`). Promote stubs to locked files before ship.
-// import { specSlides } from "./generated/from-spec";
+// Spec stubs (\`npm run spec\`) appear on their own and leave once their status is locked. Register promoted
+// slides above ...specSlides, in spec order. \`npm run review\` fails while any stub is left.
+import { specSlides } from "./generated/from-spec";
+// Optional light outline (\`npm run live\`): uncomment both outlineSlides lines while iterating.
 // import { outlineSlides } from "./generated/from-outline";
 
 export const deck = defineDeck({
@@ -66,7 +67,7 @@ export const deck = defineDeck({
   transition: "fade",
   slides: [
     title,
-    // ...specSlides,
+    ...specSlides,
     // ...outlineSlides,
   ],
 });
@@ -103,7 +104,7 @@ slides:
     notes: Opening slide from new-deck.mjs. Add status:stub slides, ask the user to approve, then npm run spec.
 `);
 
-  // Generate empty stub modules so uncommenting the imports above always resolves.
+  // Generate empty stub modules so the imports above always resolve.
   // (spec.mjs needs the `yaml` dependency from npm install — seed files here instead.)
   mkdirSync(join(slides, "generated"), { recursive: true });
   execFileSync(process.execPath, [join(dest, "scripts/watch-outline.mjs")], { stdio: "ignore" });

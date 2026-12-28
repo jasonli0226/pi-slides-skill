@@ -747,7 +747,7 @@ import { defineSlide, type SlideDef } from "../../deck/types";`
 ${imports}
 
 ${blocks || "/* no stub slides */\n"}
-/** Stub slides from the design spec. Import into index.ts while iterating; promote to locked files before ship. */
+/** Stub slides from the design spec. Already wired into index.ts; promote to locked files before ship. */
 export const specSlides: SlideDef[] = [${exports}];
 export const specMeta = ${JSON.stringify({
     title: spec.title,

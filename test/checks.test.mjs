@@ -33,13 +33,13 @@ test("check:tokens lists each pair once", (t) => {
   assert.equal((midnight.match(/accent\s+on surface/g) || []).length, 1, midnight);
 });
 
-test("scaffold keeps the outline wiring and starts from an empty outline", (t) => {
+test("scaffold wires spec stubs, keeps outline stubs opt-in, and starts from an empty outline", (t) => {
   const deck = scaffold(t, ["--title", "Our pilot cut triage time in half."]);
   const idx = readFileSync(join(deck, "src/slides/index.ts"), "utf8");
   assert.match(idx, /\/\/ import \{ outlineSlides \} from "\.\/generated\/from-outline";/);
   assert.match(idx, /\/\/ \.\.\.outlineSlides,/);
-  assert.match(idx, /\/\/ import \{ specSlides \} from "\.\/generated\/from-spec";/);
-  assert.match(idx, /\/\/ \.\.\.specSlides,/);
+  assert.match(idx, /^import \{ specSlides \} from "\.\/generated\/from-spec";/m);
+  assert.match(idx, /^\s*\.\.\.specSlides,/m);
   const out = run(process.execPath, ["scripts/watch-outline.mjs"], deck);
   assert.match(out, /\(0 slides, theme=midnight\)/);
 });

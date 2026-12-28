@@ -6,7 +6,7 @@ import { type SlideDef } from "../../deck/types";
 
 /* no stub slides */
 
-/** Stub slides from the design spec. Import into index.ts while iterating; promote to locked files before ship. */
+/** Stub slides from the design spec. Already wired into index.ts; promote to locked files before ship. */
 export const specSlides: SlideDef[] = [];
 export const specMeta = {
   "title": "Agent-authored web decks",
