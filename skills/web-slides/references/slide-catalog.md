@@ -28,8 +28,9 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
   - Renders the kicker and title, then a footer with numbered sources and the page number.
   - **Title hero (photo pattern):** `backdrop` full-bleed photo + `scrim="light"` (soft white left ~45–55%, dark type) + `kicker` / takeaway title / org `subtitle` / `heroLabel` bottom-left. Auto `scrim` is light when backdrop is set. Prefer this over `center` or orb-only plates.
   - `<Cite id>` and figure `cite` props number themselves against `sources`.
-- **Appear** `{ at?: step, variant?: "up"|"fade"|"scale"|"blur"|"left"|"right"|"rise", delay? }`
+- **Appear** `{ at?: step, variant?: "up"|"fade"|"scale"|"blur"|"left"|"right"|"rise"|"wipe"|"wipe-rev", delay? }`
   - `rise` lifts content from behind a mask. `SlideFrame` titles already use it; don't repeat it in the body.
+  - `wipe` uncovers content left to right, `wipe-rev` right to left. `Sequence` messages use them, from sender to receiver.
   - Without `at`, it animates on enter. With `at={k}`, it appears on click step k.
 - **Stagger** `{ items: ReactNode[], stepwise?, startAt?, className? }`
   - Without `stepwise`, the items cascade in. With it, one item appears per click; set `steps = items.length`.

@@ -40,7 +40,7 @@ The goal is a deck that looks designed rather than generated: one clear idea per
 - Transitions between slides are `fade` by default. Use `blur` for the title or quote slides and `zoom` for the closing; avoid mixing more than 2 or 3 kinds.
 - Inside a slide, use `Appear` for entrance (0.5 to 0.7s with an ease-out curve) and stagger groups by about 80ms. Use click steps to reveal an argument piece by piece, not to show off.
 - Give each slide at most one hero effect: a count-up `Stat` group (any number of `Stat`s together counts once), an `aurora` or `spotlight` background, or `.text-gradient` text outside a `Stat`. Slide transitions, plain `Appear` fades and a stagger don't count. Lint warns on `hero-effects` when a slide has two or more. If two effects compete, keep the one on the focal point and drop the other.
-- Animate opacity and transform only. The built-in masked reveals (`SlideFrame` titles, `Appear variant="rise"`) are the exception; don't hand-write other clip-path or mask animations. Don't loop animations on content; the background blobs are slow and subtle.
+- Animate opacity and transform only. The built-in masked reveals (`SlideFrame` titles, `Appear` variants `rise`, `wipe` and `wipe-rev`, and diagram edges) are the exception; don't hand-write other clip-path or mask animations. Don't loop animations on content; the background blobs are slow and subtle.
 - Reduced motion is respected automatically (`MotionConfig reducedMotion="user"`). Static, print and screenshot modes render the final state with no motion, so the slide must read well without animation.
 
 ## Data and evidence

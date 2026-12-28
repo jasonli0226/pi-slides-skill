@@ -27,9 +27,11 @@ after(async () => {
   for (const fn of cleanups) fn();
 });
 
-/** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition. */
+/** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition,
+ * and a click-by-click sequence. */
 function addFixtureSlides(dir) {
   writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
+import { Sequence } from "../deck/diagrams";
 import { defineSlide } from "../deck/types";
 
 export const uncitedChart = defineSlide({
@@ -53,11 +55,22 @@ export const slideB = defineSlide({
   transition: "slide",
   Component: () => <SlideFrame kind="closing" title="The neighbour of slide A" />,
 });
+
+export const seqReveal = defineSlide({
+  id: "seq-reveal",
+  steps: 2,
+  Component: () => (
+    <SlideFrame kind="architecture" title="A sequence that reveals one message per click">
+      <Sequence stepwise="reveal" actors={[{ id: "a", label: "Client" }, { id: "b", label: "Server" }]}
+        messages={[{ from: "a", to: "b", label: "Request" }, { from: "b", to: "a", label: "Response", dashed: true }]} />
+    </SlideFrame>
+  ),
+});
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { slideA, slideB, uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal,"));
 }
 
 async function present(hash = "") {
@@ -717,4 +730,72 @@ test("loading directly on a C4 slide shows every edge", async () => {
   });
   assert.equal(m.edges.length, 4);
   assert.deepEqual(m.masks.map((x) => x.drawn), [1, 1, 1, 1]);
+});
+
+/** Sequence rows: clip insets in %, sender side, opacity and line width. */
+const seqRows = () => {
+  const stage = document.querySelector(".viewport .stage, .stage");
+  if (!stage) return null;
+  return {
+    id: stage.dataset.slideId,
+    rows: [...stage.querySelectorAll(".dg-seq-msg")].map((el) => {
+      const cs = getComputedStyle(el);
+      const v = cs.clipPath.match(/^inset\((.*)\)$/)?.[1].split(" ").map(parseFloat);
+      const right = v && (v[1] ?? v[0]);
+      return {
+        clip: cs.clipPath, opacity: cs.opacity, right, left: v && (v[3] ?? right),
+        reverse: Boolean(el.querySelector(".is-rev")), width: el.querySelector(".dg-seq-line").getBoundingClientRect().width,
+      };
+    }),
+  };
+};
+
+test("sequence messages wipe from sender to receiver", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "chat-sequence"), seqRows, 2200));
+  const seen = samples.filter((s) => s?.id === "chat-sequence");
+  const last = seen.at(-1);
+  assert.equal(last.rows.length, 6);
+  assert.ok(last.rows.some((r) => r.reverse) && last.rows.some((r) => !r.reverse));
+  for (const [i, row] of last.rows.entries()) {
+    const frames = seen.map((s) => s.rows[i]);
+    const [closing, open] = row.reverse ? ["left", "right"] : ["right", "left"];
+    assert.ok(frames.some((f) => f[closing] > 0 && f[closing] < 100), `row ${i} never wiped: ${row.clip}`);
+    assert.ok(frames.every((f) => f[open] < 0), `row ${i} is clipped on the sender side`);
+    assert.ok(row.left < 0 && row.right < 0, `row ${i} settled clipped: ${row.clip}`);
+    assert.ok(frames.every((f) => Math.abs(f.width - row.width) < 0.5), `row ${i} was stretched`);
+  }
+});
+
+test("sequence messages are unclipped in static, print and reduced motion", async () => {
+  const n = await slideNo("chat-sequence");
+  const check = (rows, where) => {
+    assert.equal(rows.length, 6, where);
+    for (const r of rows) assert.deepEqual([r.clip, r.opacity], ["none", "1"], where);
+  };
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      check(await page.evaluate(() => [...document.querySelectorAll("[data-slide-id='chat-sequence'] .dg-seq-msg")].map((el) => {
+        const cs = getComputedStyle(el);
+        return { clip: cs.clipPath, opacity: cs.opacity };
+      })), query);
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "chat-sequence"), seqRows), { reducedMotion: "reduce" });
+  const seen = samples.filter((s) => s?.id === "chat-sequence").slice(1);
+  assert.ok(seen.length > 5);
+  for (const s of seen) check(s.rows, "reduced motion");
+});
+
+test("stepping back hides a revealed message", async () => {
+  const rows = await onSlide("seq-reveal", async (page) => {
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft"]) { await page.keyboard.press(key); await page.waitForTimeout(1000); }
+    return (await page.evaluate(seqRows)).rows;
+  });
+  assert.ok(rows[0].left < 0 && rows[0].right < 0, JSON.stringify(rows[0]));
+  assert.equal(rows[1].left, 100, JSON.stringify(rows[1]));
 });

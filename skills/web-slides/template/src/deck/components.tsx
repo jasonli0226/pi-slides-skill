@@ -6,7 +6,7 @@ import type { SlideKind, SourceRef } from "./types";
 
 /* ============================ motion primitives ============================ */
 
-export type AppearVariant = "up" | "fade" | "scale" | "blur" | "left" | "right" | "rise";
+export type AppearVariant = "up" | "fade" | "scale" | "blur" | "left" | "right" | "rise" | "wipe" | "wipe-rev";
 const variants: Record<AppearVariant, Variants> = {
   up: { hidden: { opacity: 0, y: 32 }, shown: { opacity: 1, y: 0 } },
   fade: { hidden: { opacity: 0 }, shown: { opacity: 1 } },
@@ -21,9 +21,19 @@ const variants: Record<AppearVariant, Variants> = {
     hidden: { transform: "translateY(calc(100% + 24px))", clipPath: "inset(-24px -24px 100% -24px)" },
     shown: { transform: "translateY(calc(0% + 0px))", clipPath: "inset(-24px -24px -24px -24px)" },
   },
+  // Negative insets leave room for labels and arrowheads that overflow the box. No opacity here, so
+  // state classes such as .is-dim still apply.
+  wipe: {
+    hidden: { clipPath: "inset(-50% 100% -50% -20%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)" },
+  },
+  "wipe-rev": {
+    hidden: { clipPath: "inset(-50% -20% -50% 100%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)" },
+  },
 };
 /** Variants that reveal with clip-path, which `reducedMotion="user"` does not switch off. */
-const MASKED_VARIANTS: ReadonlySet<AppearVariant> = new Set<AppearVariant>(["rise"]);
+const MASKED_VARIANTS: ReadonlySet<AppearVariant> = new Set<AppearVariant>(["rise", "wipe", "wipe-rev"]);
 
 /** Motion restraint from the theme (`--motion-scale`, 0.4–1.4). Read once per page. */
 let _motionScale: number | undefined;
