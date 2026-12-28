@@ -14,7 +14,7 @@ A **critique phase**, not a silent fixer. After `npm run review` produces screen
 
 ## When to use
 
-- Immediately after web-slides workflow **Screenshots and review**, before **Export**.
+- Immediately after web-slides workflow **Screenshots and review**, before **Export** (optional on the web-slides fast path).
 - When the user asks “does this look good?”, “critique the deck”, or “reviewer pass”.
 
 ## Commands

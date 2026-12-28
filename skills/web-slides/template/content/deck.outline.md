@@ -5,7 +5,7 @@ Theme: midnight
   Live outline (optional). Edit this file while `npm run live` is running.
   The watcher regenerates src/slides/generated/from-outline.tsx.
   React slides remain the source of truth for beauty — refine stubs there.
-  Wire stubs into the deck by uncommenting the import in src/slides/index.ts.
+  Wire stubs into the deck by uncommenting both outlineSlides lines in src/slides/index.ts.
 -->
 
 ## title | Opening

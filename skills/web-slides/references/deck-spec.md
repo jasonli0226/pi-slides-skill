@@ -235,7 +235,7 @@ npm run spec -- --sync-outline  # also write a light content/deck.outline.md fro
 npm run live                 # Vite + outline watcher (optional); prefer editing the YAML + npm run spec -- --watch
 ```
 
-Stubs are already wired in `src/slides/index.ts`. Leave the line in: the array is empty once every slide is locked. `npm run review` reports a `stub-slide` error for each stub still in the deck.
+Stubs are already wired in `src/slides/index.ts`. Leave the line in: the array is empty once every slide is locked. `npm run review` reports a `stub-slide` error for each slide still `status: stub`, even if it never reached the build.
 
 ```ts
 import { specSlides } from "./generated/from-spec";

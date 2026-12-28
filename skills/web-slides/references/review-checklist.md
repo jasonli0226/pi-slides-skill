@@ -6,7 +6,7 @@ Run `npm run review`, then `npm run critique` (writes `review/critique.md`; opti
 
 - [ ] `frame`: every slide uses SlideFrame.
 - [ ] `duplicate-id`: every slide id in `index.ts` is unique.
-- [ ] `stub-slide`: no slide in the build is still `status: stub` in `deck.spec.yaml`.
+- [ ] `stub-slide`: no slide in `deck.spec.yaml` is still `status: stub`.
 - [ ] `title-sentence`: titles have 5 or more words and end with punctuation.
 - [ ] `source-missing` / `cite-unknown`: every Stat, BarChart, EChart, Quote and Figure cites a source listed on that slide (or is `illustrative`).
 - [ ] `img-alt` / `img-broken`: every `<img>` / `<Figure>` has meaningful alt text and loads successfully.

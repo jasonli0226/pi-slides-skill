@@ -50,6 +50,13 @@ slides:
     return { ...r, ids: report.slides.map((s) => s.id), stubs: report.deckIssues.filter((x) => x.rule === "stub-slide") };
   };
 
+  // A stub that never reached the build (`npm run spec` not run) must fail too.
+  writeSpec(false, "stub");
+  const missing = review();
+  assert.deepEqual(missing.ids, ["title"], missing.out);
+  assert.deepEqual(missing.stubs.map((x) => [x.slide, x.id, x.level]), [[0, "rollout", "error"]], missing.out);
+  assert.equal(missing.status, 1, missing.out);
+
   // Unapproved (the user waived the gate) must not hide an unfinished stub either.
   for (const approved of [true, false]) {
     writeSpec(approved, "stub");
