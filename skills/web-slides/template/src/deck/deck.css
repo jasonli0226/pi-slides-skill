@@ -25,6 +25,15 @@ html[data-mode="print"] body, html[data-mode="print"] #root { overflow: visible;
 .overview-thumb { width: 384px; height: 216px; overflow: hidden; border-radius: 10px; margin-bottom: 8px; }
 .overview-thumb .stage { transform: scale(0.2); transform-origin: 0 0; }
 
+/* magic move (view transitions): shared elements glide, titles swap one after the other, the rest cross-fades */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+  animation-duration: calc(.6s * var(--motion-scale, 1)); animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+}
+::view-transition-old(*.magic), ::view-transition-new(*.magic) { width: 100%; height: 100%; }
+::view-transition-old(deck-title) { animation-duration: calc(.18s * var(--motion-scale, 1)); }
+::view-transition-new(deck-title) { animation-duration: calc(.3s * var(--motion-scale, 1));
+  animation-delay: calc(.18s * var(--motion-scale, 1)); animation-fill-mode: both; }
+
 /* print / pdf */
 @page { size: 1920px 1080px; margin: 0; }
 .print-page { width: 1920px; height: 1080px; overflow: hidden; break-after: page; page-break-after: always; }

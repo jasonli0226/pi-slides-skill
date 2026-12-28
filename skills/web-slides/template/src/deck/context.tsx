@@ -13,6 +13,9 @@ export const SlideContext = createContext<SlideCtx>({ step: 0, mode: "present", 
 export const useSlide = () => useContext(SlideContext);
 export const useIsStatic = () => useContext(SlideContext).mode !== "present";
 
+/** False inside an `Appear` whose click step has not come yet. */
+export const ShownContext = createContext(true);
+
 /* ---- readiness tracking: async renderers (mermaid, shiki) register here so
    screenshot/export scripts wait until everything is painted ---- */
 let pending = 0;

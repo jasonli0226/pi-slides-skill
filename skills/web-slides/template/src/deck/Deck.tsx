@@ -13,8 +13,10 @@ const MODE: Mode = params.has("print") ? "print" : params.has("static") ? "stati
 type Direction = 1 | -1;
 const SLIDE_SHIFT = 120;
 
+const FADE: Variants = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
+
 const transitions: Record<TransitionName, Variants> = {
-  fade: { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } },
+  fade: FADE,
   slide: {
     initial: (dir: Direction) => ({ opacity: 0, x: SLIDE_SHIFT * dir }),
     animate: { opacity: 1, x: 0 },
@@ -27,6 +29,8 @@ const transitions: Record<TransitionName, Variants> = {
     exit: { opacity: 0, filter: "blur(18px)" },
   },
   none: { initial: {}, animate: {}, exit: {} },
+  // Fallback when a magic move cannot run: not a neighbour, reduced motion, or no browser support.
+  magic: FADE,
 };
 
 /** `#/slide/step` → position, clamped to the deck and to the slide's steps. */

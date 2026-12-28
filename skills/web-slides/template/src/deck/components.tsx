@@ -1,7 +1,7 @@
 import { animate, motion, useInView, useReducedMotion, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { reportError, useAsyncTask, useIsStatic, useSlide } from "./context";
+import { ShownContext, reportError, useAsyncTask, useIsStatic, useSlide } from "./context";
 import type { SlideKind, SourceRef } from "./types";
 
 /* ============================ motion primitives ============================ */
@@ -62,11 +62,12 @@ export function Appear({ at = 0, variant = "up", delay = 0, className, style, ch
   const skipMask = useInstantMotion() && MASKED_VARIANTS.has(variant);
   const instant = isStatic || skipMask;
   const shown = step >= at;
+  const parentShown = useContext(ShownContext);
   return (
     <motion.div className={className} style={style} variants={variants[skipMask ? "fade" : variant]}
       initial={instant ? (shown ? "shown" : "hidden") : "hidden"} animate={shown ? "shown" : "hidden"}
       transition={{ duration: instant ? 0 : 0.6 * motionScale(), delay: instant ? 0 : delay * motionScale(), ease: [0.22, 1, 0.36, 1] }}>
-      {children}
+      <ShownContext.Provider value={shown && parentShown}>{children}</ShownContext.Provider>
     </motion.div>
   );
 }
@@ -163,6 +164,8 @@ export function SlideFrame({ kind = "content", kicker, title, subtitle, sources 
   children?: ReactNode;
 }) {
   const { index, total } = useSlide();
+  // Lets a magic move swap the two titles one after the other instead of cross-fading them (see deck.css).
+  const titleStyle = useIsStatic() ? undefined : { viewTransitionName: "deck-title" };
   const isHero = Boolean(hero || backdrop || (kind === "title" && !center));
   const fit = backdrop?.fit ?? "cover";
   const scrimMode: "light" | "dark" =
@@ -188,7 +191,7 @@ export function SlideFrame({ kind = "content", kicker, title, subtitle, sources 
         <header className="frame-header">
           {kicker && <Appear variant="fade"><div className="kicker">{kicker}</div></Appear>}
           <Appear variant="rise" delay={0.05}>
-            {kind === "title" ? <h1 className="hero-title">{title}</h1> : <h2 className="slide-title">{title}</h2>}
+            {kind === "title" ? <h1 className="hero-title" style={titleStyle}>{title}</h1> : <h2 className="slide-title" style={titleStyle}>{title}</h2>}
           </Appear>
           {subtitle && <Appear variant="up" delay={0.15}><p className="subtitle">{subtitle}</p></Appear>}
         </header>
