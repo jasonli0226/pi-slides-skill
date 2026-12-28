@@ -1,4 +1,5 @@
 import { useContext, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ShownContext, useIsStatic } from "./context";
 
 /** A valid, collision-free `view-transition-name` for any id: "none", "1" and "a b" are not valid names as they are. */
@@ -25,4 +26,18 @@ export function Magic({ id, as: Tag = "div", className, style, children }: {
       {children}
     </Tag>
   );
+}
+
+/** False with reduced motion or in a browser without view transitions; the deck then fades instead. */
+export function canMagicMove(): boolean {
+  return typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Apply a slide change inside a view transition. The browser runs `update` a little later, not right away. */
+export function runMagicMove(update: () => void): void {
+  const move = document.startViewTransition(() => flushSync(update));
+  move.ready.catch((e: unknown) => {
+    // AbortError: the next key press replaced this move. Anything else means the slides cannot be matched.
+    if (!(e instanceof DOMException && e.name === "AbortError")) console.warn("magic move skipped:", e);
+  });
 }

@@ -941,3 +941,95 @@ test("magic-duplicate fails a slide that repeats an id", async () => {
   assert.equal(found[0].level, "error");
   assert.match(found[0].msg, /kpi_num/);
 });
+
+/** Count view transitions from here on. */
+const countMoves = (page) => page.evaluate(() => {
+  const run = document.startViewTransition.bind(document);
+  window.__MOVES__ = 0;
+  document.startViewTransition = (f) => { window.__MOVES__++; return run(f); };
+});
+const deckState = (page) => page.evaluate(() => ({
+  hash: location.hash, moves: window.__MOVES__,
+  stages: [...document.querySelectorAll(".viewport .stage")].map((el) => `${el.dataset.slideId}@${getComputedStyle(el).opacity}`),
+}));
+
+test("a magic move glides the shared element both ways", async () => {
+  const n = await slideNo("magic-a");
+  await onSlide("magic-a", async (page) => {
+    await countMoves(page);
+    const widths = await sampleFrames(page, () => page.keyboard.press("ArrowRight"), () =>
+      parseFloat(getComputedStyle(document.documentElement, `::view-transition-group(${window.__MAGIC_NAME__("kpi box")})`).width));
+    assert.ok(widths.some((w) => w > 405 && w < 895), JSON.stringify(widths.slice(0, 30)));
+    assert.deepEqual(await deckState(page), { hash: `#/${n + 1}`, moves: 1, stages: ["magic-b@1"] });
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(SETTLE_MS);
+    assert.deepEqual(await deckState(page), { hash: `#/${n}`, moves: 2, stages: ["magic-a@1"] });
+  });
+});
+
+test("rapid keys during magic moves all count", async () => {
+  const n = await slideNo("magic-a");
+  const after = (await slideList())[n + 1].id;
+  await onSlide("magic-a", async (page) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await countMoves(page);
+    for (const k of ["Right", "Left", "Right", "Left", "Right", "Right", "Right"]) {
+      await page.keyboard.press(`Arrow${k}`);
+      await page.waitForTimeout(40);
+    }
+    await page.waitForTimeout(SETTLE_MS);
+    const s = await deckState(page);
+    assert.deepEqual([s.hash, s.stages, errors], [`#/${n + 2}`, [`${after}@1`], []], JSON.stringify(s));
+    assert.ok(s.moves >= 5, JSON.stringify(s));
+  });
+});
+
+test("clicks during a magic move still navigate", async () => {
+  const n = await slideNo("magic-a");
+  const clickMidMove = (notes) => onSlide("magic-a", async (page) => {
+    await countMoves(page);
+    if (notes) await page.keyboard.press("n");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.getAnimations().some((a) => a.effect?.pseudoElement));
+    const box = notes ? await page.locator(".notes").boundingBox() : { x: 900, y: 300, width: 0, height: 0 };
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const midMove = await page.evaluate(() => document.getAnimations().some((a) => a.effect?.pseudoElement));
+    await page.waitForTimeout(SETTLE_MS);
+    assert.ok(midMove, "the click should land during the move");
+    return (await deckState(page)).hash;
+  });
+  assert.equal(await clickMidMove(false), `#/${n + 1}/1`);
+  assert.equal(await clickMidMove(true), `#/${n + 1}`, "a click on the notes panel must not advance the deck");
+});
+
+test("magic falls back to fade", async () => {
+  const n = await slideNo("magic-b");
+  const go = (from, action, options, prepare = countMoves) => onSlide(from, async (page) => {
+    await prepare(page);
+    await action(page);
+    await page.waitForTimeout(SETTLE_MS);
+    const s = await deckState(page);
+    assert.deepEqual([s.hash, s.stages, s.moves ?? 0], [`#/${n}`, ["magic-b@1"], 0], JSON.stringify(s));
+  }, options);
+  const right = (page) => page.keyboard.press("ArrowRight");
+  await go("magic-a", right, { reducedMotion: "reduce" });
+  await go("magic-a", right, {}, (page) => page.evaluate(() =>
+    Object.defineProperty(document, "startViewTransition", { value: undefined })));
+  await go("long-word", async (page) => (await jumpTo(page, "magic-b"))());
+  await go("magic-a", async (page) => {
+    await page.keyboard.press("o");
+    await page.locator(".overview-item").nth(n - 1).click();
+  });
+});
+
+test("returning by fade plays the entrance again after a magic move", async () => {
+  const samples = await onSlide("magic-a", async (page) => {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1000);
+    await (await jumpTo(page, "title"))();
+    await page.waitForTimeout(1500);
+    return sampleFrames(page, await jumpTo(page, "magic-b"), headline);
+  });
+  assert.ok(samples.some((s) => s?.id === "magic-b" && s.bottom > 0));
+});

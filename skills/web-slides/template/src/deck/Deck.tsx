@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SlideContext, markReadyCheck, type Mode } from "./context";
+import { canMagicMove, runMagicMove } from "./magic";
 import type { DeckConfig, TransitionName } from "./types";
 
 export const STAGE_W = 1920;
@@ -43,9 +44,21 @@ function parseHash(slides: DeckConfig["slides"]) {
 
 type Pos = { index: number; step: number; dir: Direction };
 
+/** The left third of the window goes back, the rest goes forward. */
+const isForwardClick = (x: number) => x > innerWidth / 3;
+
 /** Position after a move. Staying on the same slide keeps the last direction. */
 function moveTo(p: Pos, index: number, step: number): Pos {
   return { index, step, dir: index === p.index ? p.dir : index > p.index ? 1 : -1 };
+}
+
+/** `swap` counts magic moves; `settled` is true on a slide that arrived by one, until the deck leaves it. */
+type View = Pos & { swap: number; settled: boolean };
+
+/** `transition: "magic"` covers the move between that slide and the one before it, in both directions. */
+function isMagicPair(config: DeckConfig, from: number, to: number): boolean {
+  if (Math.abs(from - to) !== 1) return false;
+  return (config.slides[Math.max(from, to)].transition ?? config.transition) === "magic";
 }
 
 function useStageScale(enabled: boolean) {
@@ -87,7 +100,7 @@ function PrintDeck({ config }: { config: DeckConfig }) {
     <MotionConfig transition={{ duration: 0 }} reducedMotion="always">
       {config.slides.map((s, i) => (
         <div className="print-page" key={s.id}>
-          <SlideContext.Provider value={{ step: Infinity, mode: "print", index: i, total: config.slides.length }}>
+          <SlideContext.Provider value={{ step: Infinity, mode: "print", index: i, total: config.slides.length, settled: false }}>
             <div className="stage" data-slide-id={s.id}>
               <s.Component />
             </div>
@@ -106,7 +119,7 @@ function StaticSlide({ config }: { config: DeckConfig }) {
   const step = stepParam === null || stepParam === "final" ? Infinity : parseInt(stepParam, 10);
   return (
     <MotionConfig transition={{ duration: 0 }} reducedMotion="always">
-      <SlideContext.Provider value={{ step, mode: "static", index, total: config.slides.length }}>
+      <SlideContext.Provider value={{ step, mode: "static", index, total: config.slides.length, settled: false }}>
         <div className="stage" data-slide-id={s.id}>
           <s.Component />
         </div>
@@ -119,12 +132,29 @@ function StaticSlide({ config }: { config: DeckConfig }) {
 function PresentDeck({ config }: { config: DeckConfig }) {
   const { slides } = config;
   const total = slides.length;
-  const [{ index, step, dir }, setPos] = useState<Pos>(() => ({ ...parseHash(slides), dir: 1 }));
+  const [view, setView] = useState<View>(() => ({ ...parseHash(slides), dir: 1, swap: 0, settled: false }));
+  const { index, step, dir, swap, settled } = view;
+  const latest = useRef(view);
   const [showNotes, setShowNotes] = useState(false);
   const [overview, setOverview] = useState(false);
   const scale = useStageScale(true);
   const slide = slides[index];
   const maxStep = slide.steps ?? 0;
+
+  const setPos = useCallback((move: (p: Pos) => Pos) => {
+    const from = latest.current;
+    const to = move(from);
+    const magic = !overview && isMagicPair(config, from.index, to.index) && canMagicMove();
+    latest.current = {
+      ...to,
+      swap: magic ? from.swap + 1 : from.swap,
+      settled: to.index === from.index ? from.settled : magic,
+    };
+    // Read the ref, not a captured value: keys pressed before the browser runs this must not be overwritten.
+    const commit = () => setView(latest.current);
+    if (magic) runMagicMove(commit);
+    else commit();
+  }, [config, overview]);
 
   useEffect(() => {
     history.replaceState(null, "", `#/${index + 1}${step ? `/${step}` : ""}`);
@@ -138,7 +168,7 @@ function PresentDeck({ config }: { config: DeckConfig }) {
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
-  }, [slides]);
+  }, [slides, setPos]);
 
   const next = useCallback(() => {
     setPos((p) => {
@@ -147,7 +177,7 @@ function PresentDeck({ config }: { config: DeckConfig }) {
       if (p.index < total - 1) return moveTo(p, p.index + 1, 0);
       return p;
     });
-  }, [slides, total]);
+  }, [slides, total, setPos]);
 
   const prev = useCallback(() => {
     setPos((p) => {
@@ -155,7 +185,7 @@ function PresentDeck({ config }: { config: DeckConfig }) {
       if (p.index > 0) return moveTo(p, p.index - 1, slides[p.index - 1].steps ?? 0);
       return p;
     });
-  }, [slides]);
+  }, [slides, setPos]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -170,10 +200,22 @@ function PresentDeck({ config }: { config: DeckConfig }) {
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [next, prev, total]);
+  }, [next, prev, total, setPos]);
+
+  // During a magic move the browser sends clicks to <html> instead of the slide or the notes panel.
+  useEffect(() => {
+    const onRootClick = (e: MouseEvent) => {
+      if (e.target !== document.documentElement) return;
+      const notes = document.querySelector(".notes")?.getBoundingClientRect();
+      if (notes && e.clientX >= notes.left && e.clientX <= notes.right && e.clientY >= notes.top && e.clientY <= notes.bottom) return;
+      if (isForwardClick(e.clientX)) next(); else prev();
+    };
+    addEventListener("click", onRootClick);
+    return () => removeEventListener("click", onRootClick);
+  }, [next, prev]);
 
   const t = transitions[slide.transition ?? config.transition ?? "fade"];
-  const ctx = useMemo(() => ({ step, mode: "present" as const, index, total }), [step, index, total]);
+  const ctx = useMemo(() => ({ step, mode: "present" as const, index, total, settled }), [step, index, total, settled]);
 
   if (overview) {
     return (
@@ -183,7 +225,7 @@ function PresentDeck({ config }: { config: DeckConfig }) {
             onClick={() => { setPos((p) => moveTo(p, i, 0)); setOverview(false); }}>
             <div className="overview-thumb">
               <MotionConfig transition={{ duration: 0 }}>
-                <SlideContext.Provider value={{ step: Infinity, mode: "static", index: i, total }}>
+                <SlideContext.Provider value={{ step: Infinity, mode: "static", index: i, total, settled: false }}>
                   <div className="stage"><s.Component /></div>
                 </SlideContext.Provider>
               </MotionConfig>
@@ -197,10 +239,11 @@ function PresentDeck({ config }: { config: DeckConfig }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="viewport" onClick={(e) => (e.clientX > innerWidth / 3 ? next() : prev())}>
+      <div className="viewport" onClick={(e) => (isForwardClick(e.clientX) ? next() : prev())}>
         <div className="stage-scaler" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+          {/* A new key per magic move swaps the slide at once, with entrance motion already finished. */}
           {/* custom goes on both: an exiting slide keeps its old props and only sees AnimatePresence's value */}
-          <AnimatePresence mode="wait" initial={false} custom={dir}>
+          <AnimatePresence key={swap} mode="wait" initial={false} custom={dir}>
             <motion.div key={slide.id} className="stage" data-slide-id={slide.id}
               custom={dir} variants={t} initial="initial" animate="animate" exit="exit"
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>

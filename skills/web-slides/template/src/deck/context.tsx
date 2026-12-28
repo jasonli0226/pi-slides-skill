@@ -7,9 +7,11 @@ export interface SlideCtx {
   mode: Mode;
   index: number;
   total: number;
+  /** Arrived by a magic move: entrance motion on this slide is already finished, click steps are not. */
+  settled: boolean;
 }
 
-export const SlideContext = createContext<SlideCtx>({ step: 0, mode: "present", index: 0, total: 1 });
+export const SlideContext = createContext<SlideCtx>({ step: 0, mode: "present", index: 0, total: 1, settled: false });
 export const useSlide = () => useContext(SlideContext);
 export const useIsStatic = () => useContext(SlideContext).mode !== "present";
 
