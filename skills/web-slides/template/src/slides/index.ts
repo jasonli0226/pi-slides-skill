@@ -16,9 +16,10 @@ import lessons from "./11-lessons";
 import closing from "./12-closing";
 import mediaFigure from "./16-media-figure";
 import trendChart from "./17-trend-chart";
-// Design-spec / outline stubs (optional): uncomment while iterating on content/deck.spec.yaml
-// (`npm run spec`) or content/deck.outline.md (`npm run live`). Promote stubs to locked files before ship.
-// import { specSlides } from "./generated/from-spec";
+// Spec stubs (`npm run spec`) appear on their own and leave once their status is locked. Register promoted
+// slides above ...specSlides, in spec order. `npm run review` fails while any stub is left.
+import { specSlides } from "./generated/from-spec";
+// Optional light outline (`npm run live`): uncomment both outlineSlides lines while iterating.
 // import { outlineSlides } from "./generated/from-outline";
 
 export const deck = defineDeck({
@@ -29,7 +30,7 @@ export const deck = defineDeck({
     title, agenda, bigNumber, comparison, architecture,
     layeredPlatform, c4Context, chatSequence,
     timeline, code, results, quote, governance, lessons, closing, mediaFigure, trendChart,
-    // ...specSlides,
+    ...specSlides,
     // ...outlineSlides,
   ],
 });

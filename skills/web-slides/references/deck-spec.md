@@ -214,14 +214,14 @@ Stubs for `Mermaid`, `LayeredArchitecture`, `FlowSteps`, `Sequence`, and `C4Cont
 **Promote a stub → locked**
 
 1. Copy the stub into `src/slides/NN-<id>.tsx`, refine layout/motion/diagrams.
-2. Register that module in `src/slides/index.ts` (named import).
+2. Register that module in `src/slides/index.ts` above `...specSlides`. Promote in spec order, because remaining stubs always come last.
 3. Set `status: locked` on that slide in `deck.spec.yaml`.
 4. Re-run `npm run spec` — the id disappears from `specSlides`.
 5. Keep the spec fields (title, type, components, sources) in sync with the TSX; if the user edits a locked slide in the spec, **update the TSX by hand** (or unlock → regenerate → re-polish). Never blindly overwrite locked files.
 
 **Regenerate after user edits the approved spec**
 
-- New / `stub` slides: regenerate stubs, wire via `...specSlides` if used.
+- New / `stub` slides: regenerate stubs; `...specSlides` picks them up.
 - `locked` slides whose title/type/components changed: report them as **manual merge needed**; do not clobber the TSX.
 - If the user changed the spec after `approved: true`, either bump `version` and re-confirm approval, or note the delta in the hand-off.
 
@@ -235,7 +235,7 @@ npm run spec -- --sync-outline  # also write a light content/deck.outline.md fro
 npm run live                 # Vite + outline watcher (optional); prefer editing the YAML + npm run spec -- --watch
 ```
 
-Wire stubs in `src/slides/index.ts` only while iterating:
+Stubs are already wired in `src/slides/index.ts`. Leave the line in: the array is empty once every slide is locked. `npm run review` reports a `stub-slide` error for each stub still in the deck.
 
 ```ts
 import { specSlides } from "./generated/from-spec";

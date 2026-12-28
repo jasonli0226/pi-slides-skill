@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Added
+- Fast path for decks of 5 slides or fewer: one approval, one review pass, optional critique.
+- `npm run review` fails with `stub-slide` while a slide in the build is still `status: stub`.
+
+### Changed
+- New decks wire `specSlides` into `src/slides/index.ts` by default, so spec stubs no longer need uncommenting.
+
 ## [0.11.2] — 2026-12-04
 ### Added
 - Content-and-notes guide: how to write slide content and speaker notes.

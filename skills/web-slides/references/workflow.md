@@ -1,5 +1,17 @@
 # Workflow (detailed)
 
+## Fast path (5 slides or fewer)
+
+For a short deck with no new brand to import, when the user wants it quickly. Same quality bar, fewer round trips:
+
+1. **Brief** in one message. Assume a built-in theme and state your other assumptions instead of asking about each one.
+2. **Spec and approval.** Scaffold, write a compact `content/deck.spec.yaml` (takeaway titles, evidence, sources, notes) and ask for approval once. Keep the spec even if the user waives approval: it drives the stubs and the review checks.
+3. **Build** every slide, then set each to `status: locked`.
+4. **Review once.** Run `npm run review`, open the contact sheet and then every PNG, and fix what you find. Re-run only if you changed something, until there are 0 errors.
+5. **Export and hand off** (sections 8 and 9).
+
+Skip `npm run critique` unless the user asks for a design critique. Never skip sourcing, the approval request (unless the user waives it) or the screenshot review. Switch to the full workflow if the deck grows past 5 slides, needs a style import, or the user wants critique rounds.
+
 ## 1. Brief: ask once, briefly
 
 - Who is the audience, and what do they decide or do after the talk?
@@ -64,10 +76,10 @@ Check `style-import/style-spec.json`, then preview with `npm run dev` → `/?the
 ## 5. Build from the approved spec
 
 - After approval, set `approved: true` and run `npm run spec` (validate + write `from-spec.tsx` for `status: stub` only).
-- Promote stubs → `src/slides/NN-id.tsx`, set `status: locked`, register in `index.ts`. **Never overwrite locked files** when regenerating (`deck-spec.md`).
+- Promote stubs → `src/slides/NN-id.tsx`, set `status: locked`, register in `index.ts` above `...specSlides`, in spec order. Review fails with `stub-slide` until none are left. **Never overwrite locked files** when regenerating (`deck-spec.md`).
 - Lay out with Grid/Flex recipes in `layout-guide.md` (`.layout-*`) — not absolute positioning.
 - **Live preview (HMR):** `npm run dev` → http://127.0.0.1:5173.
-- **Spec watch / light outline:** `npm run spec -- --watch` or `npm run live` (outline). Uncomment `specSlides` / `outlineSlides` in `index.ts` only while iterating.
+- **Spec watch / light outline:** `npm run spec -- --watch` or `npm run live` (outline). Spec stubs are already wired into `index.ts`; for the outline, uncomment the two `outlineSlides` lines while iterating.
 - Run `npm run typecheck` to catch prop mistakes early.
 
 ## 5b. User-provided media (agent does this)
