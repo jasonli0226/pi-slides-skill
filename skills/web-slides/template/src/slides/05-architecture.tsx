@@ -3,7 +3,7 @@ import { defineSlide } from "../deck/types";
 import { S } from "./sources";
 
 const chart = `flowchart LR
-  U([Presenter]) -->|approves outline| A[pi agent<br/>+ SKILL.md]
+  U([Presenter]) -->|approves| A[pi agent<br/>+ SKILL.md]
   A -->|writes TSX| D[React deck<br/>Vite + Motion]
   D --> R[Playwright<br/>review]
   R -.->|fix loop| A
