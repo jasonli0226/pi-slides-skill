@@ -1,6 +1,6 @@
 # Magic Move: design
 
-Status: draft, awaiting approval.
+Status: approved 2026-12-29.
 
 ## Intent
 
@@ -26,7 +26,8 @@ defineSlide({ id: "accuracy", transition: "magic", /* ... */ })
 | Situation | Result |
 |---|---|
 | Titles | Handled by `SlideFrame`: the old title fades out, then the new one fades in |
-| `Appear` content on the arriving slide | Already settled; later click steps work as usual |
+| Entrance motion on the arriving slide (`Appear`, `Stat`, `BarChart`, `EChart`, diagrams) | Already settled; later click steps still wait for their click |
+| `Magic` inside an `Appear` that is still hidden | Has no transition name, so it does not take part |
 | Id on only one of the two slides | Cross-fades with the rest of the slide |
 | Jump to a slide that is not a neighbour | `fade` |
 | Reduced motion, or a browser without View Transitions | `fade` |
@@ -45,9 +46,11 @@ Moves take 0.6s with the deck's usual easing, scaled by `--motion-scale`. The ti
 ## Constraints learned from the spike
 
 - The view transition callback runs late. It must read the latest position, or it overwrites newer key presses.
-- Clicks during a move land on `<html>`, not `.viewport`. The deck must handle them there, with the same left-third rule for going back.
+- Clicks during a move land on `<html>`, not `.viewport`, even with `pointer-events: none` on `::view-transition`. The deck must handle them there, with the same left-third rule for going back, and ignore clicks over the open notes panel.
 - Remount `AnimatePresence` for a magic move, so its own exit animation does not run as well.
 - Wrap the state update in `flushSync`, so the browser captures the new slide.
+- The new slide is captured straight after it mounts. Remounting `AnimatePresence` with `initial={false}` settles `Appear` and the diagram masks, but measured captures showed `Stat` at 0 (settles at 98) and `BarChart` 606px wide (settles at 80px), because it first draws at a fallback size. `SlideContext` therefore carries a `settled` flag, separate from `static`, for the components that animate on their own.
+- `view-transition-name` must be a valid CSS identifier. `Magic` ids are prefixed and escaped, so `none`, `1` and ids with spaces work.
 - Handle the rejected `ready` promise when a move is interrupted or skipped.
 
 ## Not included
@@ -58,9 +61,10 @@ Moves within one slide between click steps, automatic matching without ids, `tra
 
 - **Browser tests:** forward and back, rapid keys, a click mid-move, a non-neighbour jump, reduced motion, a missing View Transitions API, static and print.
 - **Lint test:** `magic-duplicate`.
+- **Capture test:** `Stat`, `BarChart`, title, C4 edges and sequence messages have their final values at the moment of capture.
 - **By eye:** mid-move frames of a box, its text and the title.
 - **Not covered:** Safari and Firefox. The spike and the tests use Chromium only.
 
 ## Left to the builder
 
-File layout, internal names, and which example slides demonstrate it. One pair in the template is enough.
+File layout and internal names. No example pair is added: no two neighbouring template slides share an element, so the slide catalog documents `Magic` and test fixtures exercise it. Charts and diagrams that load late (`EChart`, `Mermaid`) should not be wrapped in `Magic`; the catalog says so.
