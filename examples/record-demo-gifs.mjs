@@ -44,6 +44,8 @@ const FADE_OUT = 0.5;
 /**
  * Highlight reel: layout + diagram spread, in deck order.
  *  1 title            — full-bleed photo hero, light left scrim
+ *  2 agenda           — card per click; the Governance card then moves to slide 3
+ *  3 contrast-floor   — magic move target: Governance card under the contrast numbers
  *  4 stack-comparison — packed comparison table hanging from the title
  *  6 layered-platform — LayeredArchitecture, 4 path-walk click-steps
  *  7 c4-context       — C4 context, 3 path-walk click-steps
@@ -53,6 +55,8 @@ const FADE_OUT = 0.5;
  */
 const REEL = [
   { slide: 1, id: "title", holdMs: 2200 },
+  { slide: 2, id: "agenda", enterMs: 700, steps: 4, stepMs: 350, holdMs: 700 },
+  { slide: 3, id: "contrast-floor", enterMs: 1000, holdMs: 1200 },
   { slide: 4, id: "stack-comparison", enterMs: 1300, holdMs: 1500 },
   { slide: 6, id: "layered-platform", enterMs: 1200, steps: 4, stepMs: 800, holdMs: 1100 },
   { slide: 7, id: "c4-context", enterMs: 1200, steps: 3, stepMs: 800, holdMs: 1100 },

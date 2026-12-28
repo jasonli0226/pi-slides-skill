@@ -7,11 +7,22 @@ export interface SlideCtx {
   mode: Mode;
   index: number;
   total: number;
+  /** Arrived by a magic move: entrance motion on this slide is already finished, click steps are not. */
+  settled: boolean;
 }
 
-export const SlideContext = createContext<SlideCtx>({ step: 0, mode: "present", index: 0, total: 1 });
+export const SlideContext = createContext<SlideCtx>({ step: 0, mode: "present", index: 0, total: 1, settled: false });
 export const useSlide = () => useContext(SlideContext);
 export const useIsStatic = () => useContext(SlideContext).mode !== "present";
+
+/** True when a component must mount in its final state: static, print, overview, or arrival by a magic move. */
+export function useSkipEntrance(): boolean {
+  const { mode, settled } = useContext(SlideContext);
+  return mode !== "present" || settled;
+}
+
+/** False inside an `Appear` whose click step has not come yet. */
+export const ShownContext = createContext(true);
 
 /* ---- readiness tracking: async renderers (mermaid, shiki) register here so
    screenshot/export scripts wait until everything is painted ---- */

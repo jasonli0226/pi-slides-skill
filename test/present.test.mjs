@@ -30,8 +30,10 @@ after(async () => {
 /** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition,
  * a click-by-click sequence, and text that overflows its box. */
 function addFixtureSlides(dir) {
-  writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
-import { Sequence } from "../deck/diagrams";
+  writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { BarChart, EChart, SlideFrame, Stat } from "../deck/components";
+import { Appear } from "../deck/components";
+import { C4Container, Sequence } from "../deck/diagrams";
+import { Magic, magicName } from "../deck/magic";
 import { defineSlide } from "../deck/types";
 
 export const uncitedChart = defineSlide({
@@ -54,6 +56,69 @@ export const slideB = defineSlide({
   id: "slide-b",
   transition: "slide",
   Component: () => <SlideFrame kind="closing" title="The neighbour of slide A" />,
+});
+
+export const MAGIC_IDS = ["none", "1", "a b", "a_b", "a_20_b"];
+Object.assign(window, { __MAGIC_NAMES__: MAGIC_IDS.map(magicName), __MAGIC_NAME__: magicName });
+
+const KpiBox = ({ width, height, fontSize }: { width: number; height: number; fontSize: number }) => (
+  <Magic id="kpi box" style={{ width, height }}>
+    <div style={{ height: "100%", display: "grid", placeItems: "center", background: "var(--accent)", borderRadius: 24 }}>
+      <Magic as="span" id="kpi_num" style={{ fontSize, lineHeight: 1 }}>98%</Magic>
+    </div>
+  </Magic>
+);
+
+export const magicA = defineSlide({
+  id: "magic-a",
+  Component: () => <SlideFrame kind="closing" title="Three numbers matter this quarter."><KpiBox width={400} height={220} fontSize={80} /></SlideFrame>,
+});
+
+export const magicB = defineSlide({
+  id: "magic-b",
+  transition: "magic",
+  steps: 1,
+  Component: () => (
+    <SlideFrame kind="closing" title="Accuracy is the one that moved.">
+      <KpiBox width={900} height={560} fontSize={240} />
+      <Appear at={1}><Magic id="late">Evidence</Magic></Appear>
+    </SlideFrame>
+  ),
+});
+
+export const magicC = defineSlide({
+  id: "magic-c",
+  transition: "magic",
+  steps: 1,
+  Component: () => (
+    <SlideFrame kind="closing" title="Everything on this slide arrives settled.">
+      <div style={{ display: "grid", gridTemplateColumns: "500px 500px 1fr", gap: 24, height: 640 }}>
+        <Magic id="kpi box"><Stat value={98} suffix="%" label="Accuracy" illustrative /></Magic>
+        <BarChart illustrative data={[{ label: "A", value: 9 }, { label: "B", value: 5 }]} />
+        <div style={{ display: "grid", gridTemplateRows: "1fr 1fr" }}>
+          <C4Container cols={2} legend={false} nodes={[
+            { id: "x", label: "X", kind: "system", row: 1, col: 1 }, { id: "y", label: "Y", kind: "external", row: 1, col: 2 }]}
+            relations={[{ from: "x", to: "y", label: "Calls" }]} />
+          <Sequence actors={[{ id: "a", label: "A" }, { id: "b", label: "B" }]} messages={[{ from: "a", to: "b", label: "Ask" }]} />
+        </div>
+      </div>
+      <Appear at={1}><p data-late>Evidence</p></Appear>
+    </SlideFrame>
+  ),
+});
+
+export const statSmall = defineSlide({
+  id: "stat-small",
+  Component: () => (
+    <SlideFrame kind="closing" title="One of three numbers stands out.">
+      <div className="grid-3"><Stat magic="acc" value={98} suffix="%" size="md" label="Accuracy" illustrative /><p>Two</p><p>Three</p></div>
+    </SlideFrame>
+  ),
+});
+export const statLarge = defineSlide({
+  id: "stat-large",
+  transition: "magic",
+  Component: () => <SlideFrame kind="closing" title="Accuracy is the number that moved."><Stat magic="acc" value={98} suffix="%" size="xl" label="Accuracy" illustrative /></SlideFrame>,
 });
 
 export const longWord = defineSlide({
@@ -86,8 +151,8 @@ export const seqReveal = defineSlide({
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, seqLong,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, magicA, magicB, magicC, statLarge, statSmall, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, magicA, magicB, magicC, seqLong, statSmall, statLarge,"));
 }
 
 async function present(hash = "") {
@@ -863,4 +928,213 @@ test("sequence messages hide long labels until revealed, then show them whole", 
     assert.ok(showsAllText(m), `label cut off: ${JSON.stringify(m)}`);
   }
   for (const m of before) assert.ok(m.clip[1] <= m.clip[0], `label visible before its click: ${JSON.stringify(m)}`);
+});
+
+/* ---------- magic move ---------- */
+
+test("Magic names are valid and distinct", async () => {
+  const page = await present();
+  const names = await page.evaluate(() => window.__MAGIC_NAMES__.map((n) => [n, CSS.supports("view-transition-name", n)]));
+  await page.close();
+  assert.equal(new Set(names.map(([n]) => n)).size, 5, JSON.stringify(names));
+  for (const [n, ok] of names) assert.ok(ok && n.startsWith("magic-"), JSON.stringify(names));
+});
+
+test("Magic sets names only in present mode and only when shown", async () => {
+  const lateName = () => getComputedStyle(document.querySelector('.viewport [data-magic="late"]')).viewTransitionName;
+  const [hidden, shown] = await onSlide("magic-b", async (page) => {
+    const before = await page.evaluate(lateName);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => location.hash.endsWith("/1"));
+    return [before, await page.evaluate(lateName)];
+  });
+  assert.deepEqual([hidden, shown], ["none", "magic-late"]);
+  const n = await slideNo("magic-b");
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      const names = await page.evaluate(() => [...document.querySelectorAll("[data-magic], .slide-title, .hero-title")]
+        .map((el) => getComputedStyle(el).viewTransitionName));
+      assert.ok(names.length >= 4, query);
+      assert.deepEqual([...new Set(names)], ["none"], query);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test("magic-duplicate fails a slide that repeats an id", async () => {
+  const n = await slideNo("magic-a");
+  assert.deepEqual(ruleIssues(await lintSlide(n), "magic-duplicate"), []);
+  const found = ruleIssues(await lintSlide(n, () => {
+    const el = document.querySelector('[data-magic="kpi_num"]');
+    el.after(el.cloneNode(true));
+  }), "magic-duplicate");
+  assert.equal(found.length, 1, JSON.stringify(found));
+  assert.equal(found[0].level, "error");
+  assert.match(found[0].msg, /kpi_num/);
+});
+
+/** Count view transitions from here on. */
+const countMoves = (page) => page.evaluate(() => {
+  const run = document.startViewTransition.bind(document);
+  window.__MOVES__ = 0;
+  document.startViewTransition = (f) => { window.__MOVES__++; return run(f); };
+});
+const deckState = (page) => page.evaluate(() => ({
+  hash: location.hash, moves: window.__MOVES__,
+  stages: [...document.querySelectorAll(".viewport .stage")].map((el) => `${el.dataset.slideId}@${getComputedStyle(el).opacity}`),
+}));
+
+test("a magic move glides the shared element both ways", async () => {
+  const n = await slideNo("magic-a");
+  await onSlide("magic-a", async (page) => {
+    await countMoves(page);
+    const widths = await sampleFrames(page, () => page.keyboard.press("ArrowRight"), () =>
+      parseFloat(getComputedStyle(document.documentElement, `::view-transition-group(${window.__MAGIC_NAME__("kpi box")})`).width));
+    assert.ok(widths.some((w) => w > 405 && w < 895), JSON.stringify(widths.slice(0, 30)));
+    assert.deepEqual(await deckState(page), { hash: `#/${n + 1}`, moves: 1, stages: ["magic-b@1"] });
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(SETTLE_MS);
+    assert.deepEqual(await deckState(page), { hash: `#/${n}`, moves: 2, stages: ["magic-a@1"] });
+  });
+});
+
+test("rapid keys during magic moves all count", async () => {
+  const n = await slideNo("magic-a");
+  const after = (await slideList())[n + 1].id;
+  await onSlide("magic-a", async (page) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await countMoves(page);
+    for (const k of ["Right", "Left", "Right", "Left", "Right", "Right", "Right"]) {
+      await page.keyboard.press(`Arrow${k}`);
+      await page.waitForTimeout(40);
+    }
+    await page.waitForTimeout(SETTLE_MS);
+    const s = await deckState(page);
+    assert.deepEqual([s.hash, s.stages, errors], [`#/${n + 2}`, [`${after}@1`], []], JSON.stringify(s));
+    assert.ok(s.moves >= 5, JSON.stringify(s));
+  });
+});
+
+test("clicks during a magic move still navigate", async () => {
+  const n = await slideNo("magic-a");
+  const clickMidMove = (notes) => onSlide("magic-a", async (page) => {
+    await countMoves(page);
+    if (notes) await page.keyboard.press("n");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.getAnimations().some((a) => a.effect?.pseudoElement));
+    const box = notes ? await page.locator(".notes").boundingBox() : { x: 900, y: 300, width: 0, height: 0 };
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const midMove = await page.evaluate(() => document.getAnimations().some((a) => a.effect?.pseudoElement));
+    await page.waitForTimeout(SETTLE_MS);
+    assert.ok(midMove, "the click should land during the move");
+    return (await deckState(page)).hash;
+  });
+  assert.equal(await clickMidMove(false), `#/${n + 1}/1`);
+  assert.equal(await clickMidMove(true), `#/${n + 1}`, "a click on the notes panel must not advance the deck");
+});
+
+test("magic falls back to fade", async () => {
+  const n = await slideNo("magic-b");
+  const go = (from, action, options, prepare = countMoves) => onSlide(from, async (page) => {
+    await prepare(page);
+    await action(page);
+    await page.waitForTimeout(SETTLE_MS);
+    const s = await deckState(page);
+    assert.deepEqual([s.hash, s.stages, s.moves ?? 0], [`#/${n}`, ["magic-b@1"], 0], JSON.stringify(s));
+  }, options);
+  const right = (page) => page.keyboard.press("ArrowRight");
+  await go("magic-a", right, { reducedMotion: "reduce" });
+  await go("magic-a", right, {}, (page) => page.evaluate(() =>
+    Object.defineProperty(document, "startViewTransition", { value: undefined })));
+  await go("long-word", async (page) => (await jumpTo(page, "magic-b"))());
+  await go("magic-a", async (page) => {
+    await page.keyboard.press("o");
+    await page.locator(".overview-item").nth(n - 1).click();
+  });
+});
+
+test("returning by fade plays the entrance again after a magic move", async () => {
+  const samples = await onSlide("magic-a", async (page) => {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1000);
+    await (await jumpTo(page, "title"))();
+    await page.waitForTimeout(1500);
+    return sampleFrames(page, await jumpTo(page, "magic-b"), headline);
+  });
+  assert.ok(samples.some((s) => s?.id === "magic-b" && s.bottom > 0));
+});
+
+const entranceState = () => {
+  const stage = document.querySelector(".viewport .stage");
+  const css = (sel, prop) => [...stage.querySelectorAll(sel)].map((el) => getComputedStyle(el)[prop]);
+  return {
+    id: stage.dataset.slideId,
+    stat: stage.querySelector(".stat-value")?.firstChild && stage.querySelector(".stat-value").textContent.match(/^[\d.]+/)?.[0],
+    bars: [...stage.querySelectorAll(".chart-bar")].map((el) => Math.round(el.getBoundingClientRect().width)),
+    title: getComputedStyle(stage.querySelector(".slide-title, .hero-title").parentElement).clipPath,
+    edges: css(".dg-c4-edges mask path", "strokeDasharray"),
+    labels: css(".dg-c4-stage > div:has(> .dg-c4-edge-label)", "opacity"),
+    messages: css(".dg-seq-msg", "clipPath"),
+    late: stage.querySelector("[data-late]") && getComputedStyle(stage.querySelector("[data-late]").parentElement).opacity,
+  };
+};
+
+test("entrance motion is settled when a magic move captures the slide", async () => {
+  const { captured, settled, clicked } = await onSlide("magic-b", async (page) => {
+    await page.evaluate((src) => {
+      const read = (0, eval)(`(${src})`);
+      const run = document.startViewTransition.bind(document);
+      document.startViewTransition = (f) => run(() => { f(); window.__CAPTURED__ = read(); });
+    }, entranceState.toString());
+    await (await jumpTo(page, "magic-c"))();
+    await page.waitForTimeout(SETTLE_MS);
+    const settled = await page.evaluate(entranceState);
+    const captured = await page.evaluate(() => window.__CAPTURED__);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1000);
+    return { captured, settled, clicked: await page.evaluate(entranceState) };
+  });
+  assert.deepEqual(captured, settled);
+  assert.equal(captured.id, "magic-c");
+  assert.equal(captured.stat, "98");
+  assert.deepEqual([captured.bars.length, captured.edges.length, captured.labels.length, captured.messages.length], [2, 1, 1, 1]);
+  assert.deepEqual([captured.late, clicked.late], ["0", "1"]);
+});
+
+test("a normal arrival still animates Stat and BarChart", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "magic-c"), entranceState));
+  const seen = samples.filter((s) => s?.id === "magic-c");
+  const last = seen.at(-1);
+  assert.equal(last.stat, "98");
+  assert.ok(seen.some((s) => Number(s.stat) < 98), "the Stat did not count up");
+  assert.ok(seen.some((s) => s.bars[0] !== last.bars[0]), "the bars did not grow");
+});
+
+test("a Stat number keeps its shape during a magic move", async () => {
+  await onSlide("stat-small", async (page) => {
+    const number = () => {
+      const el = document.querySelector('.viewport [data-magic="acc"]');
+      return el && { w: el.offsetWidth, h: el.offsetHeight, text: el.textContent };
+    };
+    await page.waitForFunction(() => document.querySelector('.viewport [data-magic="acc"]')?.textContent === "98%"); // count-up done
+    const from = await page.evaluate(number);
+    const samples = await sampleFrames(page, () => page.keyboard.press("ArrowRight"), () => {
+      const cs = getComputedStyle(document.documentElement, `::view-transition-group(${window.__MAGIC_NAME__("acc")})`);
+      return { w: parseFloat(cs.width), h: parseFloat(cs.height) };
+    });
+    const to = await page.evaluate(number);
+    const parentPaint = await page.evaluate(() => getComputedStyle(document.querySelector(".viewport .stat-value")).backgroundImage);
+    assert.equal(parentPaint, "none", "the number would be painted twice");
+    assert.deepEqual([from?.text, to?.text], ["98%", "98%"], "only the number should be named");
+    assert.ok(to.w > from.w * 1.3, JSON.stringify({ from, to }));
+    const ratio = to.w / to.h;
+    const moving = samples.filter((s) => s.w > from.w + 2 && s.w < to.w - 2);
+    assert.ok(moving.length > 0, "the number never moved");
+    for (const s of [from, ...moving]) assert.ok(Math.abs(s.w / s.h - ratio) / ratio < 0.05, JSON.stringify({ from, to, s }));
+  });
 });

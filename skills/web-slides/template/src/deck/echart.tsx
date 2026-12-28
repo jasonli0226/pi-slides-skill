@@ -12,7 +12,7 @@ import type { EChartsOption } from "echarts";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { FigureMark } from "./components";
-import { reportError, useAsyncTask, useIsStatic } from "./context";
+import { reportError, useAsyncTask, useSkipEntrance } from "./context";
 
 /** Shape facts the review lint checks (written as data-* attributes). */
 export interface ChartFacts {
@@ -147,9 +147,9 @@ export function EChart({ option, highlight, label, height, caption, cite, illust
   caption?: ReactNode; cite?: string; illustrative?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const isStatic = useIsStatic();
+  const skipEntrance = useSkipEntrance();
   const reduced = useReducedMotion();
-  const animate = !isStatic && !reduced;
+  const animate = !skipEntrance && !reduced;
   const key = `${JSON.stringify(option)}|${highlight ?? ""}|${animate}`;
   const done = useAsyncTask([key]);
   const facts = chartFacts(option, highlight);

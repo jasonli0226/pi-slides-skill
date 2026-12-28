@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-export type TransitionName = "fade" | "slide" | "zoom" | "blur" | "none";
+export type TransitionName = "fade" | "slide" | "zoom" | "blur" | "magic" | "none";
 export type SlideKind =
   | "title" | "agenda" | "section" | "big-number" | "architecture" | "comparison"
   | "timeline" | "code" | "quote" | "results" | "governance" | "lessons" | "closing" | "content";

@@ -1,7 +1,7 @@
 // Runs inside the browser on one static slide. Returns a list of issues.
 // Rules: frame, title-sentence, source-missing, cite-unknown, leftover, emoji-icon,
 //        img-alt, img-broken, off-stage, footer-overlap, clipped, box-overlap, safe-margin,
-//        uneven-gaps, sparse-layout, absolute-spam, tiny-text, contrast, hero-effects, chart-type,
+//        uneven-gaps, sparse-layout, absolute-spam, tiny-text, contrast, hero-effects, magic-duplicate, chart-type,
 //        chart-legibility, chart-baseline, chart-dual-axis.
 (() => {
   const issues = [];
@@ -395,6 +395,11 @@
   ].filter(Boolean);
   if (heroes.length > 1)
     add("warn", "hero-effects", `${heroes.length} hero effects compete (${heroes.join(", ")}). Keep the one on the focal point.`);
+
+  /* ---- magic move: the browser skips the whole move when two elements share a name ---- */
+  const magicIds = [...stage.querySelectorAll("[data-magic]")].map((el) => el.dataset.magic);
+  new Set(magicIds.filter((id, i) => magicIds.indexOf(id) !== i)).forEach((id) =>
+    add("error", "magic-duplicate", `Magic id "${id}" is used more than once on this slide; ids must be unique per slide.`));
 
   /* ---- charts (EChart): cheap checks from references/chart-guide.md ---- */
   stage.querySelectorAll('[data-figure="echart"]').forEach((el) => {
