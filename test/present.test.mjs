@@ -28,7 +28,7 @@ after(async () => {
 });
 
 /** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition,
- * and a click-by-click sequence. */
+ * a click-by-click sequence, and text that overflows its box. */
 function addFixtureSlides(dir) {
   writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
 import { Sequence } from "../deck/diagrams";
@@ -56,6 +56,23 @@ export const slideB = defineSlide({
   Component: () => <SlideFrame kind="closing" title="The neighbour of slide A" />,
 });
 
+export const longWord = defineSlide({
+  id: "long-word",
+  Component: () => <SlideFrame kind="title" title="Datenschutzgrundverordnung verstehen" />,
+});
+
+const LONG_LABEL = "POST /v1/organizations/{org}/projects/{project}/deployments with idempotency key and retry budget";
+export const seqLong = defineSlide({
+  id: "seq-long",
+  steps: 2,
+  Component: () => (
+    <SlideFrame kind="architecture" title="A sequence with labels wider than their rows">
+      <Sequence stepwise="reveal" actors={["a", "b", "c", "d", "e", "f"].map((id) => ({ id, label: id.toUpperCase() }))}
+        messages={[{ from: "c", to: "d", label: LONG_LABEL }, { from: "d", to: "c", label: LONG_LABEL, dashed: true }]} />
+    </SlideFrame>
+  ),
+});
+
 export const seqReveal = defineSlide({
   id: "seq-reveal",
   steps: 2,
@@ -69,8 +86,8 @@ export const seqReveal = defineSlide({
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, seqLong,"));
 }
 
 async function present(hash = "") {
@@ -797,5 +814,53 @@ test("stepping back hides a revealed message", async () => {
     return (await page.evaluate(seqRows)).rows;
   });
   assert.ok(rows[0].left < 0 && rows[0].right < 0, JSON.stringify(rows[0]));
-  assert.equal(rows[1].left, 100, JSON.stringify(rows[1]));
+  assert.ok(rows[1].left + rows[1].right >= 100, JSON.stringify(rows[1]));
+});
+
+/** Horizontal extent of `inner`'s text and of `outer`'s clip window, in stage px relative to `outer`. */
+const clipVsText = ([outerSel, innerSel]) => [...document.querySelectorAll(`.viewport .stage ${innerSel}`)].map((inner) => {
+  const outer = inner.closest(outerSel);
+  const box = outer.getBoundingClientRect();
+  const scale = box.width / outer.offsetWidth;
+  const range = document.createRange();
+  range.selectNodeContents(inner);
+  const text = range.getBoundingClientRect();
+  const v = getComputedStyle(outer).clipPath.match(/^inset\((.*)\)$/)?.[1].match(/calc\([^)]*\)|\S+/g) ?? ["-9999px"];
+  const px = (x) => parseFloat(x) * (x.endsWith("%") ? outer.offsetWidth / 100 : 1);
+  const right = px(v[1] ?? v[0]), left = px(v[3] ?? v[1] ?? v[0]);
+  return {
+    text: [(text.left - box.left) / scale, (text.right - box.left) / scale],
+    clip: [left, outer.offsetWidth - right], width: outer.offsetWidth,
+  };
+});
+const showsAllText = (m) => m.clip[0] <= m.text[0] && m.clip[1] >= m.text[1];
+
+test("the headline keeps a long word that overflows its box", async () => {
+  const [m] = await onSlide("title", async (page) => {
+    await (await jumpTo(page, "long-word"))();
+    await page.waitForSelector('.viewport .stage[data-slide-id="long-word"]');
+    await page.waitForTimeout(SETTLE_MS);
+    await page.evaluate(() => { document.querySelector(".viewport .hero-title").parentElement.dataset.clip = ""; });
+    return page.evaluate(clipVsText, ["[data-clip]", ".hero-title"]);
+  });
+  assert.ok(m.text[1] > m.width + 24, `the fixture should overflow: ${JSON.stringify(m)}`);
+  assert.ok(showsAllText(m), JSON.stringify(m));
+});
+
+test("sequence messages hide long labels until revealed, then show them whole", async () => {
+  const measure = (page) => page.evaluate(clipVsText, [".dg-seq-msg", ".dg-seq-label"]);
+  const { before, after } = await onSlide("title", async (page) => {
+    await (await jumpTo(page, "seq-long"))();
+    await page.waitForSelector('.viewport .stage[data-slide-id="seq-long"]');
+    await page.waitForTimeout(1000);
+    const before = await measure(page);
+    for (let i = 0; i < 2; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(1000); }
+    return { before, after: await measure(page) };
+  });
+  assert.equal(after.length, 2);
+  for (const m of after) {
+    assert.ok(m.text[1] - m.text[0] > m.width * 1.4, `the fixture should overflow: ${JSON.stringify(m)}`);
+    assert.ok(showsAllText(m), `label cut off: ${JSON.stringify(m)}`);
+  }
+  for (const m of before) assert.ok(m.clip[1] <= m.clip[0], `label visible before its click: ${JSON.stringify(m)}`);
 });

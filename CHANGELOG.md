@@ -16,7 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ### Fixed
 - The `slide` transition mirrors when going back instead of always moving left.
-- `Sequence`: messages off the current hop now dim during a path walk, as documented.
+- `Sequence`: messages off the current hop now dim during a path walk, as documented (not yet under reduced motion).
 
 ## [0.12.1] — 2026-12-29
 ### Fixed

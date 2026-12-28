@@ -25,10 +25,10 @@ Make decks move with more purpose when presented live, and give a later video ex
 ## Details that are easy to get wrong
 
 - **Exit direction:** an exiting slide keeps its old props. Direction must go through `AnimatePresence custom`.
-- **Headline mask:** clip-path moves with the element. Animating `transform` from `100% + 24px` to 0 while the bottom inset goes from 100% to -24px with the same easing keeps the mask edge still. Use `transform`, not `y`, so both run on the same browser animation clock. The 24px bleed protects descenders without covering the subtitle.
+- **Headline mask:** clip-path moves with the element. Animating `transform` from `100% + 24px` to 0 while the bottom inset goes from 100% to -24px with the same easing keeps the mask edge still. Use `transform`, not `y`, so both run on the same browser animation clock. The 24px bleed protects descenders without covering the subtitle, and the sides stay open for words wider than the title box.
 - **C4 mask:** use `maskUnits="userSpaceOnUse"` sized to the measured layout. The default units give a straight edge a zero-height or zero-width mask, and it vanishes. The mask stroke is 20px, wider than the 15px arrowhead.
 - **C4 labels:** fade a wrapper, not the label. Inline opacity on the label would override the `.is-dim` rule used by path walk.
-- **Sequence wipe:** clip the whole `.dg-seq-msg` row, with bleed on every side. The line is 3px high, and its label and arrowhead overflow it.
+- **Sequence wipe:** clip the whole `.dg-seq-msg` row, with bleed on every side. The line is 3px high, and its label and arrowhead overflow it. The hidden state closes past the bleed, and the sides open fully once settled so long labels are not cut.
 
 `Appear` sets inline `opacity: 1`, which overrides `.is-dim` on sequence messages today. The wipe does not set opacity, so dimming starts working on those rows. That matches the documented intent.
 

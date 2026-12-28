@@ -7,6 +7,7 @@ import type { SlideKind, SourceRef } from "./types";
 /* ============================ motion primitives ============================ */
 
 export type AppearVariant = "up" | "fade" | "scale" | "blur" | "left" | "right" | "rise" | "wipe" | "wipe-rev";
+const WIPE_OPEN = "inset(-50% -1920px -50% -1920px)";
 const variants: Record<AppearVariant, Variants> = {
   up: { hidden: { opacity: 0, y: 32 }, shown: { opacity: 1, y: 0 } },
   fade: { hidden: { opacity: 0 }, shown: { opacity: 1 } },
@@ -16,20 +17,21 @@ const variants: Record<AppearVariant, Variants> = {
   right: { hidden: { opacity: 0, x: 48 }, shown: { opacity: 1, x: 0 } },
   // clip-path moves with the element, so the shift and the bottom inset change together to keep the mask
   // edge still. `transform` (not `y`) so both run on the same browser animation clock. The 24px bleed
-  // leaves room for descenders without reaching the subtitle.
+  // leaves room for descenders without reaching the subtitle; the sides stay open for long words.
   rise: {
-    hidden: { transform: "translateY(calc(100% + 24px))", clipPath: "inset(-24px -24px 100% -24px)" },
-    shown: { transform: "translateY(calc(0% + 0px))", clipPath: "inset(-24px -24px -24px -24px)" },
+    hidden: { transform: "translateY(calc(100% + 24px))", clipPath: "inset(-24px -1920px 100% -1920px)" },
+    shown: { transform: "translateY(calc(0% + 0px))", clipPath: "inset(-24px -1920px -24px -1920px)" },
   },
-  // Negative insets leave room for labels and arrowheads that overflow the box. No opacity here, so
-  // state classes such as .is-dim still apply.
+  // The 20% side bleed covers arrowheads and most labels while wiping. Hidden closes past it (120%), and
+  // transitionEnd opens the sides fully so an extra-long label is never cut once settled. No opacity here,
+  // so state classes such as .is-dim still apply.
   wipe: {
-    hidden: { clipPath: "inset(-50% 100% -50% -20%)" },
-    shown: { clipPath: "inset(-50% -20% -50% -20%)" },
+    hidden: { clipPath: "inset(-50% 120% -50% -20%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)", transitionEnd: { clipPath: WIPE_OPEN } },
   },
   "wipe-rev": {
-    hidden: { clipPath: "inset(-50% -20% -50% 100%)" },
-    shown: { clipPath: "inset(-50% -20% -50% -20%)" },
+    hidden: { clipPath: "inset(-50% -20% -50% 120%)" },
+    shown: { clipPath: "inset(-50% -20% -50% -20%)", transitionEnd: { clipPath: WIPE_OPEN } },
   },
 };
 /** Variants that reveal with clip-path, which `reducedMotion="user"` does not switch off. */
