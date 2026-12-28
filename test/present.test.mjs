@@ -630,3 +630,91 @@ test("loading directly on a slide shows its headline", async () => {
   assert.equal(m.opacity, "1");
   assert.ok(!(m.bottom > 0) && m.inside, JSON.stringify(m));
 });
+
+/** C4 edges and their draw masks. `drawn` is the visible share of each mask path, 0 to 1. */
+const c4Edges = () => {
+  const stage = document.querySelector(".viewport .stage, .print-page .stage[data-slide-id='c4-context'], .stage");
+  const svg = stage?.querySelector(".dg-c4-edges");
+  if (!svg) return null;
+  return {
+    id: stage.dataset.slideId,
+    masks: [...svg.querySelectorAll("mask")].map((m) => {
+      const p = m.querySelector("path");
+      return {
+        units: m.getAttribute("maskUnits"), w: Number(m.getAttribute("width")), h: Number(m.getAttribute("height")),
+        d: p.getAttribute("d"), drawn: parseFloat(getComputedStyle(p).strokeDasharray),
+      };
+    }),
+    edges: [...svg.querySelectorAll(":scope > path")].map((p) => ({
+      d: p.getAttribute("d"), masked: p.hasAttribute("mask"), dash: p.getAttribute("stroke-dasharray"),
+    })),
+  };
+};
+
+test("C4 edges draw in through a mask", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "c4-context"), c4Edges, 2200));
+  const seen = samples.filter((s) => s?.id === "c4-context" && s.masks.length);
+  assert.ok(seen.length > 0, "no edge masks were rendered");
+  const last = seen.at(-1);
+  assert.equal(last.masks.length, 4);
+  for (const [i, m] of last.masks.entries()) {
+    assert.ok(m.units === "userSpaceOnUse" && m.w > 0 && m.h > 0, JSON.stringify(m));
+    assert.equal(m.d, last.edges[i].d);
+    assert.ok(last.edges[i].masked, `edge ${i} is not masked`);
+    const drawn = seen.map((s) => s.masks[i].drawn);
+    assert.ok(drawn[0] < 0.05 && drawn.some((v) => v > 0.1 && v < 0.9) && drawn.at(-1) === 1, JSON.stringify(drawn));
+  }
+  assert.deepEqual(last.edges.map((e) => e.dash).filter(Boolean), ["9 6"]);
+});
+
+test("C4 edges are unmasked in static, print and reduced motion", async () => {
+  const n = await slideNo("c4-context");
+  const results = [];
+  for (const query of [`?static&slide=${n}`, "?print"]) {
+    const page = await browser.newPage({ viewport: { width: lib.W, height: lib.H } });
+    try {
+      await page.goto(`${url}${query}`);
+      await lib.waitReady(page);
+      results.push(await page.evaluate(() => {
+        const svg = document.querySelector(".dg-c4-edges");
+        return { masks: svg.querySelectorAll("mask").length, masked: svg.querySelectorAll("[mask]").length, edges: svg.querySelectorAll(":scope > path").length };
+      }));
+    } finally {
+      await page.close();
+    }
+  }
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "c4-context"), c4Edges), { reducedMotion: "reduce" });
+  const reduced = samples.filter((s) => s?.id === "c4-context" && s.edges.length);
+  assert.ok(reduced.length > 5);
+  for (const s of reduced) results.push({ masks: s.masks.length, masked: s.edges.filter((e) => e.masked).length, edges: s.edges.length });
+  for (const r of results) assert.deepEqual(r, { masks: 0, masked: 0, edges: 4 });
+});
+
+test("a path walk does not restart the edge draw", async () => {
+  const { samples, opacities } = await onSlide("title", async (page) => {
+    const jump = await jumpTo(page, "c4-context");
+    const samples = await sampleFrames(page, async () => {
+      await jump();
+      await page.waitForSelector('.viewport .stage[data-slide-id="c4-context"] mask', { state: "attached", timeout: 5000 });
+      await page.waitForTimeout(500);
+      await page.keyboard.press("ArrowRight");
+    }, c4Edges);
+    return { samples, opacities: await page.evaluate(() => [...document.querySelectorAll(".dg-c4-edge-label.is-dim")].map((el) => getComputedStyle(el).opacity)) };
+  });
+  const seen = samples.filter((s) => s?.masks?.length);
+  assert.ok(seen.length > 0, "no edge masks were rendered");
+  for (let i = 0; i < 4; i++) {
+    const drawn = seen.map((s) => s.masks[i].drawn);
+    assert.ok(drawn.every((v, k) => k === 0 || v >= drawn[k - 1]) && drawn.at(-1) === 1, JSON.stringify(drawn));
+  }
+  assert.ok(opacities.length > 0 && opacities.every((o) => o === "0.65"), JSON.stringify(opacities));
+});
+
+test("loading directly on a C4 slide shows every edge", async () => {
+  const m = await onSlide("c4-context", async (page) => {
+    await page.waitForTimeout(1500);
+    return page.evaluate(c4Edges);
+  });
+  assert.equal(m.edges.length, 4);
+  assert.deepEqual(m.masks.map((x) => x.drawn), [1, 1, 1, 1]);
+});
