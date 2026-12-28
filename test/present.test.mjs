@@ -27,7 +27,7 @@ after(async () => {
   for (const fn of cleanups) fn();
 });
 
-/** Test-only slide: an EChart without a source. */
+/** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition. */
 function addFixtureSlides(dir) {
   writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
 import { defineSlide } from "../deck/types";
@@ -41,11 +41,23 @@ export const uncitedChart = defineSlide({
     </SlideFrame>
   ),
 });
+
+export const slideA = defineSlide({
+  id: "slide-a",
+  transition: "slide",
+  Component: () => <SlideFrame kind="closing" title="Typography gypq: a long headline that wraps onto a second line and keeps every descender" />,
+});
+
+export const slideB = defineSlide({
+  id: "slide-b",
+  transition: "slide",
+  Component: () => <SlideFrame kind="closing" title="The neighbour of slide A" />,
+});
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB,"));
 }
 
 async function present(hash = "") {
@@ -484,4 +496,78 @@ test("BarChart fills the remaining body with a capped bar thickness", async () =
   } finally {
     await page.close();
   }
+});
+
+/* ---------- choreography: sampled frame by frame in present mode ---------- */
+
+const SETTLE_MS = 1800;
+
+/** Record `measure()` on every animation frame while `action` runs, for `ms`. */
+async function sampleFrames(page, action, measure, ms = SETTLE_MS) {
+  await page.evaluate((src) => {
+    const measure = (0, eval)(`(${src})`);
+    const rec = { samples: [], on: true };
+    window.__REC__ = rec;
+    const tick = () => { if (rec.on) { rec.samples.push(measure()); requestAnimationFrame(tick); } };
+    tick();
+  }, measure.toString());
+  await action();
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => { window.__REC__.on = false; return window.__REC__.samples; });
+}
+
+/** Open the deck on `from`, wait for it to settle, and hand the page to `fn`. */
+async function onSlide(from, fn, options = {}) {
+  const n = await slideNo(from);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...options });
+  try {
+    await page.goto(`${url}#/${n}`);
+    await page.waitForSelector(`.viewport .stage[data-slide-id="${from}"]`);
+    await page.waitForTimeout(300);
+    return await fn(page);
+  } finally {
+    await page.close();
+  }
+}
+const jumpTo = async (page, id) => {
+  const n = await slideNo(id);
+  return () => page.evaluate((h) => { location.hash = h; }, `#/${n}`);
+};
+
+const stageX = () => {
+  const el = document.querySelector(".viewport .stage");
+  return el && { id: el.dataset.slideId, x: new DOMMatrix(getComputedStyle(el).transform).m41 };
+};
+const xsOf = (samples, id) => samples.filter((s) => s?.id === id).map((s) => s.x);
+
+test("slide transition mirrors when going back", async () => {
+  const forward = await onSlide("slide-a", (page) => sampleFrames(page, () => page.keyboard.press("ArrowRight"), stageX));
+  const back = await onSlide("slide-b", (page) => sampleFrames(page, () => page.keyboard.press("ArrowLeft"), stageX));
+  const range = (xs) => ({ min: Math.min(...xs), max: Math.max(...xs), last: xs.at(-1) });
+  const f = { a: range(xsOf(forward, "slide-a")), b: range(xsOf(forward, "slide-b")) };
+  const r = { a: range(xsOf(back, "slide-a")), b: range(xsOf(back, "slide-b")) };
+  const msg = JSON.stringify({ f, r });
+  assert.ok(f.a.min < -5 && f.a.max <= 5, `forward exits left: ${msg}`);
+  assert.ok(f.b.max > 5 && f.b.min >= -5 && f.b.last === 0, `forward enters from the right: ${msg}`);
+  assert.ok(r.b.max > 5 && r.b.min >= -5, `back exits right: ${msg}`);
+  assert.ok(r.a.min < -5 && r.a.max <= 5 && r.a.last === 0, `back enters from the left: ${msg}`);
+});
+
+test("a backward hash jump uses the backward direction", async () => {
+  const xs = await onSlide("slide-b", async (page) =>
+    xsOf(await sampleFrames(page, await jumpTo(page, "slide-a"), stageX), "slide-b"));
+  assert.ok(Math.max(...xs) > 5, JSON.stringify(xs));
+});
+
+test("reversing mid-transition settles on the original slide", async () => {
+  const m = await onSlide("slide-a", async (page) => {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(150);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(SETTLE_MS);
+    return page.evaluate(() => [...document.querySelectorAll(".viewport .stage")].map((el) => ({
+      id: el.dataset.slideId, x: new DOMMatrix(getComputedStyle(el).transform).m41, opacity: getComputedStyle(el).opacity,
+    })));
+  });
+  assert.deepEqual(m, [{ id: "slide-a", x: 0, opacity: "1" }]);
 });
