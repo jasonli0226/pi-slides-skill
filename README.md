@@ -1,6 +1,6 @@
 # pi-slides-skill
 
-An agent skill for Claude Code, Codex, [pi](https://github.com/badlogic/pi-mono), jas and other coding agents that builds **stunning, research-backed web slide decks** as a PowerPoint alternative. Decks are React 19 + Vite + Motion apps on a 1920×1080 stage. Every slide is screenshotted and linted automatically, and the deck exports to PDF and PNG.
+An agent skill for Claude Code, Codex, [jas](https://github.com/jasonli0226/jas-agent), [pi](https://github.com/badlogic/pi-mono) and other coding agents that builds **stunning, research-backed web slide decks** as a PowerPoint alternative. Decks are React 19 + Vite + Motion apps on a 1920×1080 stage. Every slide is screenshotted and linted automatically, and the deck exports to PDF and PNG.
 
 Official example in the midnight theme, with motion, including a stepwise path walk on the layered, C4, and sequence slides:
 
@@ -59,7 +59,7 @@ Without `-g` the skills go into the current project. Update later with `npx skil
 jas skill install https://github.com/jasonli0226/pi-slides-skill
 ```
 
-Add `--profile NAME` to install into a specific jas profile.
+Add `--profile NAME` to install into a specific jas profile. jas reads the [Agent Skills](https://agentskills.io) format natively ([jas-agent](https://github.com/jasonli0226/jas-agent)).
 
 ### pi
 
