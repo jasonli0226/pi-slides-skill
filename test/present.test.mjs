@@ -30,9 +30,9 @@ after(async () => {
 /** Test-only slides: an EChart without a source, and two neighbours that use the `slide` transition,
  * a click-by-click sequence, and text that overflows its box. */
 function addFixtureSlides(dir) {
-  writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { EChart, SlideFrame } from "../deck/components";
+  writeFileSync(join(dir, "src/slides/90-fixtures.tsx"), `import { BarChart, EChart, SlideFrame, Stat } from "../deck/components";
 import { Appear } from "../deck/components";
-import { Sequence } from "../deck/diagrams";
+import { C4Container, Sequence } from "../deck/diagrams";
 import { Magic, magicName } from "../deck/magic";
 import { defineSlide } from "../deck/types";
 
@@ -86,6 +86,27 @@ export const magicB = defineSlide({
   ),
 });
 
+export const magicC = defineSlide({
+  id: "magic-c",
+  transition: "magic",
+  steps: 1,
+  Component: () => (
+    <SlideFrame kind="closing" title="Everything on this slide arrives settled.">
+      <div style={{ display: "grid", gridTemplateColumns: "500px 500px 1fr", gap: 24, height: 640 }}>
+        <Magic id="kpi box"><Stat value={98} suffix="%" label="Accuracy" illustrative /></Magic>
+        <BarChart illustrative data={[{ label: "A", value: 9 }, { label: "B", value: 5 }]} />
+        <div style={{ display: "grid", gridTemplateRows: "1fr 1fr" }}>
+          <C4Container cols={2} legend={false} nodes={[
+            { id: "x", label: "X", kind: "system", row: 1, col: 1 }, { id: "y", label: "Y", kind: "external", row: 1, col: 2 }]}
+            relations={[{ from: "x", to: "y", label: "Calls" }]} />
+          <Sequence actors={[{ id: "a", label: "A" }, { id: "b", label: "B" }]} messages={[{ from: "a", to: "b", label: "Ask" }]} />
+        </div>
+      </div>
+      <Appear at={1}><p data-late>Evidence</p></Appear>
+    </SlideFrame>
+  ),
+});
+
 export const longWord = defineSlide({
   id: "long-word",
   Component: () => <SlideFrame kind="title" title="Datenschutzgrundverordnung verstehen" />,
@@ -116,8 +137,8 @@ export const seqReveal = defineSlide({
 `);
   const idx = join(dir, "src/slides/index.ts");
   writeFileSync(idx, readFileSync(idx, "utf8")
-    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, magicA, magicB, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
-    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, magicA, magicB, seqLong,"));
+    .replace('import { defineDeck } from "../deck/types";', 'import { defineDeck } from "../deck/types";\nimport { longWord, magicA, magicB, magicC, seqLong, seqReveal, slideA, slideB, uncitedChart } from "./90-fixtures";')
+    .replace("mediaFigure, trendChart,", "mediaFigure, trendChart, uncitedChart, slideA, slideB, seqReveal, longWord, magicA, magicB, magicC, seqLong,"));
 }
 
 async function present(hash = "") {
@@ -1032,4 +1053,50 @@ test("returning by fade plays the entrance again after a magic move", async () =
     return sampleFrames(page, await jumpTo(page, "magic-b"), headline);
   });
   assert.ok(samples.some((s) => s?.id === "magic-b" && s.bottom > 0));
+});
+
+const entranceState = () => {
+  const stage = document.querySelector(".viewport .stage");
+  const css = (sel, prop) => [...stage.querySelectorAll(sel)].map((el) => getComputedStyle(el)[prop]);
+  return {
+    id: stage.dataset.slideId,
+    stat: stage.querySelector(".stat-value")?.firstChild && stage.querySelector(".stat-value").textContent.match(/^[\d.]+/)?.[0],
+    bars: [...stage.querySelectorAll(".chart-bar")].map((el) => Math.round(el.getBoundingClientRect().width)),
+    title: getComputedStyle(stage.querySelector(".slide-title, .hero-title").parentElement).clipPath,
+    edges: css(".dg-c4-edges mask path", "strokeDasharray"),
+    labels: css(".dg-c4-stage > div:has(> .dg-c4-edge-label)", "opacity"),
+    messages: css(".dg-seq-msg", "clipPath"),
+    late: stage.querySelector("[data-late]") && getComputedStyle(stage.querySelector("[data-late]").parentElement).opacity,
+  };
+};
+
+test("entrance motion is settled when a magic move captures the slide", async () => {
+  const { captured, settled, clicked } = await onSlide("magic-b", async (page) => {
+    await page.evaluate((src) => {
+      const read = (0, eval)(`(${src})`);
+      const run = document.startViewTransition.bind(document);
+      document.startViewTransition = (f) => run(() => { f(); window.__CAPTURED__ = read(); });
+    }, entranceState.toString());
+    await (await jumpTo(page, "magic-c"))();
+    await page.waitForTimeout(SETTLE_MS);
+    const settled = await page.evaluate(entranceState);
+    const captured = await page.evaluate(() => window.__CAPTURED__);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1000);
+    return { captured, settled, clicked: await page.evaluate(entranceState) };
+  });
+  assert.deepEqual(captured, settled);
+  assert.equal(captured.id, "magic-c");
+  assert.equal(captured.stat, "98");
+  assert.deepEqual([captured.bars.length, captured.edges.length, captured.labels.length, captured.messages.length], [2, 1, 1, 1]);
+  assert.deepEqual([captured.late, clicked.late], ["0", "1"]);
+});
+
+test("a normal arrival still animates Stat and BarChart", async () => {
+  const samples = await onSlide("title", async (page) => sampleFrames(page, await jumpTo(page, "magic-c"), entranceState));
+  const seen = samples.filter((s) => s?.id === "magic-c");
+  const last = seen.at(-1);
+  assert.equal(last.stat, "98");
+  assert.ok(seen.some((s) => Number(s.stat) < 98), "the Stat did not count up");
+  assert.ok(seen.some((s) => s.bars[0] !== last.bars[0]), "the bars did not grow");
 });

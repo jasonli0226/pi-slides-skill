@@ -7,6 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 
 ## [Unreleased]
 ### Added
+- Magic Move: wrap an element in `<Magic id>` on two neighbouring slides and set `transition: "magic"` on the later one, and it glides and resizes between them. Falls back to `fade` with reduced motion or without browser support.
+- `npm run review` fails with `magic-duplicate` when a slide repeats a `Magic` id.
 - `Appear` variants `rise`, `wipe` and `wipe-rev`. Static, print and reduced motion show their final state at once.
 
 ### Changed

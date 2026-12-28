@@ -1,7 +1,7 @@
 import { animate, motion, useInView, useReducedMotion, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ShownContext, reportError, useAsyncTask, useIsStatic, useSlide } from "./context";
+import { ShownContext, reportError, useAsyncTask, useIsStatic, useSkipEntrance, useSlide } from "./context";
 import type { SlideKind, SourceRef } from "./types";
 
 /* ============================ motion primitives ============================ */
@@ -257,15 +257,15 @@ export function Stat({ value, decimals = 0, prefix = "", suffix = "", label, cit
   value: number; decimals?: number; prefix?: string; suffix?: string; label: ReactNode;
   cite?: string; illustrative?: boolean; size?: "md" | "lg" | "xl";
 }) {
-  const isStatic = useIsStatic();
+  const skip = useSkipEntrance();
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true });
-  const [shown, setShown] = useState(isStatic ? value : 0);
+  const [shown, setShown] = useState(skip ? value : 0);
   useEffect(() => {
-    if (isStatic || !inView) { if (isStatic) setShown(value); return; }
+    if (skip || !inView) { if (skip) setShown(value); return; }
     const c = animate(0, value, { duration: 1.4, ease: [0.22, 1, 0.36, 1], onUpdate: setShown });
     return () => c.stop();
-  }, [inView, isStatic, value]);
+  }, [inView, skip, value]);
   return (
     <div className={`stat stat-${size}`} ref={ref} data-figure="stat">
       <div className="stat-value">
@@ -307,7 +307,7 @@ export function BarChart({ data, unit = "", cite, illustrative, max, highlight, 
   data: { label: string; value: number }[]; unit?: string; cite?: string; illustrative?: boolean;
   max?: number; highlight?: number; decimals?: number;
 }) {
-  const isStatic = useIsStatic();
+  const skip = useSkipEntrance();
   const plotRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -342,14 +342,16 @@ export function BarChart({ data, unit = "", cite, illustrative, max, highlight, 
             const bw = (d.value / top) * barW;
             const hi = highlight === i;
             const y = pad + i * (barH + gap);
+            const bar = { x: labelW, y: 0, height: barH, rx, className: hi ? "chart-bar chart-bar-hi" : "chart-bar" };
             return (
               <g key={d.label} transform={`translate(0, ${y})`}>
                 <text x={labelW - 24} y={barH / 2} dominantBaseline="middle" textAnchor="end" className="chart-label">{d.label}</text>
                 <rect x={labelW} y={0} width={barW} height={barH} rx={rx} className="chart-track" />
-                <motion.rect x={labelW} y={0} height={barH} rx={rx}
-                  className={hi ? "chart-bar chart-bar-hi" : "chart-bar"}
-                  initial={{ width: isStatic ? bw : 0 }} animate={{ width: bw }}
-                  transition={{ duration: isStatic ? 0 : 1.1, delay: isStatic ? 0 : 0.2 + i * 0.08, ease: [0.22, 1, 0.36, 1] }} />
+                {/* Plain when settled: motion would first draw the fallback width, then animate to the measured one. */}
+                {skip ? <rect {...bar} width={bw} /> : (
+                  <motion.rect {...bar} initial={{ width: 0 }} animate={{ width: bw }}
+                    transition={{ duration: 1.1, delay: 0.2 + i * 0.08, ease: [0.22, 1, 0.36, 1] }} />
+                )}
                 <text x={labelW + bw + 18} y={barH / 2} dominantBaseline="middle" className="chart-value">
                   {d.value.toFixed(decimals)}{unit}
                 </text>

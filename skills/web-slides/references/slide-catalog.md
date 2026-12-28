@@ -32,6 +32,13 @@ A technical deck must include `architecture`, `results`, `governance` and `lesso
   - `rise` lifts content from behind a mask. `SlideFrame` titles already use it; don't repeat it in the body.
   - `wipe` uncovers content left to right, `wipe-rev` right to left. `Sequence` messages use them, from sender to receiver.
   - Without `at`, it animates on enter. With `at={k}`, it appears on click step k.
+- **Magic** (`src/deck/magic.tsx`) `{ id, as?: "div"|"span", className?, style? }`
+  - Marks one element that appears on two neighbouring slides, so it glides and resizes instead of fading. Use the same `id` on both, and set `transition: "magic"` on the later slide. It works going back too.
+  - Everything else cross-fades, and the arriving slide's entrance motion is already finished. Click steps still wait.
+  - Give text inside a box that changes shape its own id: `<Magic id="kpi"><div>…<Magic as="span" id="kpi-num">98%</Magic></div></Magic>`.
+  - Use it for elements that look alike on both slides. Different content under one id stretches while it cross-fades.
+  - Ids must be unique per slide (`magic-duplicate`). Don't wrap `EChart` or `Mermaid`; they load late and would move while empty.
+  - Falls back to `fade` for non-neighbour jumps, reduced motion, and browsers without view transitions.
 - **Stagger** `{ items: ReactNode[], stepwise?, startAt?, className? }`
   - Without `stepwise`, the items cascade in. With it, one item appears per click; set `steps = items.length`.
 - **Card** `{ icon?, title, tone?: "accent"|"accent-2"|"accent-3", highlight? }`
@@ -86,7 +93,7 @@ export default defineSlide({
   id: "pilot-results",          // stable, kebab-case
   steps: 0,                     // number of click steps
   notes: "What to say. Detail lives here, not on the slide. See content-and-notes.md.",
-  transition: "fade",           // optional per-slide override
+  transition: "fade",           // optional per-slide override; "magic" pairs it with the slide before
   Component: () => (
     <SlideFrame kind="results" kicker="Results" sources={[S.pilotReport]}
       title="The pilot cut median triage time from 40 to 21 minutes.">
