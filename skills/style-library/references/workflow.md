@@ -1,10 +1,12 @@
 # Workflow: save → list → apply → update
 
+`<skill-dir>` is the installed `style-library` folder; `<web-slides-dir>` is the `web-slides` folder next to it.
+
 ## Save
 
 ```bash
 # Theme from a finished deck’s brand.css + two patterns
-node skills/style-library/scripts/style-lib.mjs save \
+node <skill-dir>/scripts/style-lib.mjs save \
   --id acme-q4 \
   --name "Acme Q4 brand" \
   --from ./my-deck \
@@ -12,9 +14,9 @@ node skills/style-library/scripts/style-lib.mjs save \
   --dest user
 
 # Theme block extracted from template tokens (no brand.css yet)
-node skills/style-library/scripts/style-lib.mjs save \
+node <skill-dir>/scripts/style-lib.mjs save \
   --id navy-pitch-snapshot \
-  --from skills/web-slides/template \
+  --from <web-slides-dir>/template \
   --theme navy-pitch \
   --dest repo
 ```
@@ -28,14 +30,14 @@ What gets written:
 ## List / show
 
 ```bash
-node skills/style-library/scripts/style-lib.mjs list
-node skills/style-library/scripts/style-lib.mjs show --id acme-q4
+node <skill-dir>/scripts/style-lib.mjs list
+node <skill-dir>/scripts/style-lib.mjs show --id acme-q4
 ```
 
 ## Apply
 
 ```bash
-node skills/style-library/scripts/style-lib.mjs apply --id acme-q4 --deck ./new-deck
+node <skill-dir>/scripts/style-lib.mjs apply --id acme-q4 --deck ./new-deck
 ```
 
 Effects:
@@ -52,7 +54,7 @@ Use `--no-wire` to skip YAML/TSX wiring. Apply does not overwrite `deck.css` / e
 ## Update
 
 ```bash
-node skills/style-library/scripts/style-lib.mjs update --id acme-q4 --from ./my-deck --patterns title-hero,kpi
+node <skill-dir>/scripts/style-lib.mjs update --id acme-q4 --from ./my-deck --patterns title-hero,kpi
 ```
 
 Same capture as save, but requires the pack to exist; bumps `updated` and replaces theme/pattern files.

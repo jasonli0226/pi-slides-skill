@@ -28,8 +28,8 @@ Prefer **web-slides** built-in / inspiration themes (`midnight`, `aurora`, `pape
 
 | Location | Path | Who owns it |
 |---|---|---|
-| **Repo packs** | `skills/style-library/styles/<pack-id>/` | Shared with the skill; commit when the pack is general |
-| **User packs** | `~/.pi/agent/style-library/styles/<pack-id>/` | Personal; never commit secrets or uncleared photos |
+| **Repo packs** | `<skill-dir>/styles/<pack-id>/` | Shared with the skill; commit when the pack is general. In an installed copy, updating the skill can overwrite them |
+| **User packs** | `~/.pi/agent/style-library/styles/<pack-id>/` | Personal, and the same path for every agent; never commit secrets or uncleared photos |
 | **Override** | `$STYLE_LIBRARY_DIR/<pack-id>/` | Wins over both when set |
 
 Search order for `list` / `apply`: `$STYLE_LIBRARY_DIR` → user dir → repo `styles/`. Same `id` in a higher-priority dir shadows a lower one.
@@ -38,14 +38,14 @@ Schema: `references/pack-schema.md`. Workflow detail: `references/workflow.md`. 
 
 ## Commands
 
-Run from the **repo root** (or any cwd; the script resolves the skill dir):
+Run from any directory. `<skill-dir>` is the folder that holds this `SKILL.md`, wherever your agent installed it:
 
 ```bash
-node skills/style-library/scripts/style-lib.mjs list
-node skills/style-library/scripts/style-lib.mjs save  --id <pack-id> --from <deck-dir> [--name "..."] [--theme brand|navy-pitch|…] [--patterns title-hero,kpi,timeline] [--dest repo|user]
-node skills/style-library/scripts/style-lib.mjs apply --id <pack-id> --deck <deck-dir> [--patterns-only] [--theme-only] [--no-wire]
-node skills/style-library/scripts/style-lib.mjs update --id <pack-id> --from <deck-dir> [--patterns title-hero,kpi]
-node skills/style-library/scripts/style-lib.mjs show  --id <pack-id>
+node <skill-dir>/scripts/style-lib.mjs list
+node <skill-dir>/scripts/style-lib.mjs save  --id <pack-id> --from <deck-dir> [--name "..."] [--theme brand|navy-pitch|…] [--patterns title-hero,kpi,timeline] [--dest repo|user]
+node <skill-dir>/scripts/style-lib.mjs apply --id <pack-id> --deck <deck-dir> [--patterns-only] [--theme-only] [--no-wire]
+node <skill-dir>/scripts/style-lib.mjs update --id <pack-id> --from <deck-dir> [--patterns title-hero,kpi]
+node <skill-dir>/scripts/style-lib.mjs show  --id <pack-id>
 ```
 
 | Command | Does |
@@ -59,7 +59,7 @@ node skills/style-library/scripts/style-lib.mjs show  --id <pack-id>
 ## Agent workflow
 
 1. **Study.** Open the deck (or template slide) the user liked. Note theme (`brand` / preset) and which patterns matter (title hero, KPI strip, timeline, compare, …).
-2. **Save.** Pick a kebab `pack-id`. Run `save` with `--from <deck>` and `--patterns …` as needed. Prefer `--dest user` for one-off client brands; `--dest repo` only for packs meant to ship with this skill.
+2. **Save.** Pick a kebab `pack-id`. Run `save` with `--from <deck>` and `--patterns …` as needed. Prefer `--dest user` for one-off client brands; `--dest repo` only when working in a clone of this repo, for packs meant to ship with the skill.
 3. **Confirm.** `list` / `show` and tell the user the id and what was captured (theme tokens? which patterns?).
 4. **Apply later.** On a new deck, `apply --id <pack-id> --deck <dir>` (wires theme + patterns into the build: `brand.css`, `content/style-pack.json`, `deck.spec.yaml`, matching slide TSX, `src/slides/generated/from-pack.ts`). Then `cd <dir> && npm run spec && npm run check:tokens && npm run review`. Adapt copy; do not paste third-party assets.
 5. **Update.** If the user refined the look, `update --id <pack-id> --from <deck>`.
@@ -76,4 +76,4 @@ node skills/style-library/scripts/style-lib.mjs show  --id <pack-id>
 - Or finish a deck, **save** a pack, then point web-slides brief at that pack next time.
 - Style **import** (`style:url` / `style:images` / `style:svg`) creates a one-off `brand.css`. If the user likes it, **save** it here so the next deck does not re-scrape.
 
-See web-slides `references/style-import.md` and `docs/template-inspiration.md` for one-shot brand capture; this skill is the **reuse** layer.
+See web-slides `references/style-import.md` and [template-inspiration.md](https://github.com/jasonli0226/pi-slides-skill/blob/main/docs/template-inspiration.md) for one-shot brand capture; this skill is the **reuse** layer.
