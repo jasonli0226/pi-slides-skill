@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.12.1] — 2026-12-29
 ### Fixed
 - `.grid-snug` cards in a row share the tallest card's height again.
 - The sources and page-number footer sits on the slide margins at the bottom of the stage instead of being shifted right and up.
